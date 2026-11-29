@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import {
   coachRequestSchema,
   listRequestsSchema,
@@ -8,7 +8,7 @@ import {
 } from "./schema";
 import { createRoleRequestsService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const roleRequests = createRoleRequestsService(app.ctx);
 
   app.post("/coach", { preHandler: app.requireRole() }, async (request) => {

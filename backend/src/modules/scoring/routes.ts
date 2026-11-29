@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import {
   addEventBody,
   eventParams,
@@ -11,7 +11,7 @@ import {
 } from "./schema";
 import { createScoringService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const scoring = createScoringService(app.ctx);
 
   // GET /api/v1/scoring/users/:userId/stats: Statistik pemain per cabang [login]

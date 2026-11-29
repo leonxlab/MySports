@@ -1,21 +1,42 @@
-import type { FastifyInstance } from "fastify";
-import type { WebSocket } from "ws";
 import { resolveUser } from "./auth";
+import type { AppContext } from "./context";
+import { AppError, forbidden } from "./errors";
 import type { AuthUser } from "./roles";
+import type { WorkerApp } from "./worker-app";
 
-/** Hub sederhana: kanal -> kumpulan socket. Cukup untuk satu dyno. Kalau scale >1 dyno, ganti ke Supabase Realtime atau Redis. */
-export class RealtimeHub {
-  private channels = new Map<string, Set<WebSocket>>();
+export interface RealtimeService {
+  publish(channel: string, message: unknown): Promise<void>;
+  connect(request: Request, channel: string): Promise<Response>;
+}
 
-  subscribe(channel: string, socket: WebSocket) {
-    if (!this.channels.has(channel)) this.channels.set(channel, new Set());
-    this.channels.get(channel)!.add(socket);
-    socket.on("close", () => this.channels.get(channel)?.delete(socket));
+interface DurableObjectStub {
+  fetch(request: Request): Promise<Response>;
+}
+
+interface DurableObjectNamespace {
+  idFromName(name: string): unknown;
+  get(id: unknown): DurableObjectStub;
+}
+
+export class DurableRealtimeClient implements RealtimeService {
+  constructor(private readonly namespace: DurableObjectNamespace) {}
+
+  async publish(channel: string, message: unknown) {
+    const request = new Request("https://realtime.internal/publish", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(message),
+    });
+    const response = await this.stub(channel).fetch(request);
+    if (!response.ok) throw new Error(`Realtime publish failed with status ${response.status}`);
   }
 
-  publish(channel: string, message: unknown) {
-    const data = JSON.stringify(message);
-    this.channels.get(channel)?.forEach((s) => s.readyState === s.OPEN && s.send(data));
+  connect(request: Request, channel: string) {
+    return this.stub(channel).fetch(request);
+  }
+
+  private stub(channel: string) {
+    return this.namespace.get(this.namespace.idFromName(channel));
   }
 }
 
@@ -32,35 +53,57 @@ export interface LiveRouteOptions {
   authorize?: (user: AuthUser, params: Record<string, string>) => boolean | Promise<boolean>;
 }
 
-/**
- * Pasang endpoint WebSocket untuk satu kanal. Klien mengirim token Supabase lewat `?token=`
- * (browser tidak bisa memasang header Authorization di WebSocket). Token tidak valid = tutup 4401,
- * ditolak `authorize` = tutup 4403. Token tidak pernah ditulis ke log.
- */
+interface WorkerWebSocket {
+  accept(): void;
+  close(code?: number, reason?: string): void;
+}
+
+interface WorkerWebSocketPair {
+  0: WorkerWebSocket;
+  1: WorkerWebSocket;
+}
+
+interface WorkerWebSocketPairConstructor {
+  new (): WorkerWebSocketPair;
+}
+
+function closeWebSocket(code: number, reason: string): Response {
+  const Pair = (
+    globalThis as typeof globalThis & {
+      WebSocketPair: WorkerWebSocketPairConstructor;
+    }
+  ).WebSocketPair;
+  const pair = new Pair();
+  pair[1].accept();
+  pair[1].close(code, reason);
+  return new Response(null, {
+    status: 101,
+    webSocket: pair[0],
+  } as ResponseInit & { webSocket: WorkerWebSocket });
+}
+
+/** Klien mengirim token Supabase lewat `?token=` karena WebSocket browser tidak memasang Authorization. */
 export function liveRoute(
-  app: FastifyInstance,
+  app: WorkerApp,
   path: string,
   channelOf: (params: Record<string, string>) => string,
   options: LiveRouteOptions = {},
 ) {
-  app.get(path, { websocket: true }, async (socket, req) => {
-    const params = req.params as Record<string, string>;
-    const token = (req.query as { token?: string } | undefined)?.token;
-
+  app.registerLiveRoute(path, async (request) => {
+    const params = request.params as Record<string, string>;
+    const token = typeof request.query.token === "string" ? request.query.token : undefined;
     let user: AuthUser;
     try {
-      user = await resolveUser(app, token);
-    } catch {
-      socket.close(WS_CLOSE_UNAUTHORIZED, "unauthorized");
-      return;
+      user = await resolveUser(app.ctx, token);
+    } catch (error) {
+      if (error instanceof AppError && error.status === 401) {
+        return closeWebSocket(WS_CLOSE_UNAUTHORIZED, "unauthorized");
+      }
+      throw error;
     }
     if (options.authorize && !(await options.authorize(user, params))) {
-      socket.close(WS_CLOSE_FORBIDDEN, "forbidden");
-      return;
+      return closeWebSocket(WS_CLOSE_FORBIDDEN, "forbidden");
     }
-
-    const channel = channelOf(params);
-    app.ctx.realtime.subscribe(channel, socket);
-    socket.send(JSON.stringify({ type: "subscribed", channel }));
+    return app.ctx.realtime.connect(request.raw, channelOf(params));
   });
 }

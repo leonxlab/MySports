@@ -1,4 +1,4 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { WorkerReply, WorkerRequest } from "./worker-app";
 
 export class AppError extends Error {
   constructor(
@@ -16,5 +16,5 @@ export const forbidden = (msg = "Role kamu tidak boleh melakukan ini") =>
 export const notFound = (code: string, msg: string) => new AppError(404, code, msg);
 
 /** Handler sementara untuk endpoint yang belum dikerjakan. Hapus saat diimplementasi. */
-export const todo = (summary: string) => async (_req: FastifyRequest, reply: FastifyReply) =>
+export const todo = (summary: string) => async (_req: WorkerRequest, reply: WorkerReply) =>
   reply.code(501).send({ error: { code: "NOT_IMPLEMENTED", message: `TODO: ${summary}` } });

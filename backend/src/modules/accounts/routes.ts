@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import {
   bootstrapProfileSchema,
   experienceSchema,
@@ -9,7 +9,7 @@ import {
 } from "./schema";
 import { createAccountsService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const accounts = createAccountsService(app.ctx);
 
   app.post("/bootstrap", { preHandler: app.requireRole() }, async (request) => {

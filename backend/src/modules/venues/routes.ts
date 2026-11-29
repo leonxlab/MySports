@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import {
   addCourtSchema,
   availabilityQuerySchema,
@@ -10,7 +10,7 @@ import {
 } from "./schema";
 import { createVenuesService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const venues = createVenuesService(app.ctx);
 
   // GET /api/v1/venues: Cari lapangan berdasarkan jarak dan cabang (lat, lng, sport, radius) [publik]

@@ -1,4 +1,4 @@
-import type { AppContext } from "../../core/context";
+import { publishRealtime, type AppContext } from "../../core/context";
 import { AppError, forbidden, notFound } from "../../core/errors";
 import type { AuthUser } from "../../core/roles";
 import { createBracketApi, type BracketApi } from "../bracket";
@@ -77,7 +77,8 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
   const db = ctx.supabase;
   const bracket = deps?.bracket ?? createBracketApi(ctx);
 
-  const settingsOf = (row: Row): MatchSettings => patchSettings(DEFAULT_SETTINGS[row.sport], row.settings ?? {});
+  const settingsOf = (row: Row): MatchSettings =>
+    patchSettings(DEFAULT_SETTINGS[row.sport], row.settings ?? {});
   const stateOf = (row: Row): MatchState => ({
     status: row.status,
     elapsedSeconds: row.elapsed_seconds,
@@ -117,7 +118,8 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
     if (row.created_by !== user.id && !isAdmin(user)) throw forbidden("Match ini bukan milikmu");
   }
 
-  const publish = (v: MatchView) => ctx.realtime.publish(`match:${v.id}`, { type: "match", match: v });
+  const publish = (v: MatchView) =>
+    publishRealtime(ctx, `match:${v.id}`, { type: "match", match: v });
 
   async function control(user: AuthUser, id: string, action: MatchAction): Promise<MatchView> {
     const row = await load(id);
@@ -146,9 +148,10 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
       .select(COLUMNS);
     if (error) throw error;
     const updated = (data as Row[] | null)?.[0];
-    if (!updated) throw new AppError(409, "MATCH_CONFLICT", "Status match berubah, muat ulang lalu coba lagi");
+    if (!updated)
+      throw new AppError(409, "MATCH_CONFLICT", "Status match berubah, muat ulang lalu coba lagi");
     const v = view(updated, now);
-    publish(v);
+    await publish(v);
     return v;
   }
 
@@ -162,7 +165,11 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
       if (input.bracketMatchId) {
         const bm = await bracket.getBracketMatch(input.bracketMatchId);
         if (input.sport && input.sport !== bm.sport) {
-          throw new AppError(400, "MATCH_SPORT_MISMATCH", "Cabang tidak sama dengan cabang bracket");
+          throw new AppError(
+            400,
+            "MATCH_SPORT_MISMATCH",
+            "Cabang tidak sama dengan cabang bracket",
+          );
         }
         sport = bm.sport;
         const { data: op, error: opErr } = await db
@@ -172,14 +179,20 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
           .maybeSingle();
         if (opErr) throw opErr;
         if (!op) throw notFound("OPEN_PLAY_NOT_FOUND", "Open play tidak ditemukan");
-        if (op.coach_id !== user.id && !isAdmin(user)) throw forbidden("Open play ini bukan milikmu");
+        if (op.coach_id !== user.id && !isAdmin(user))
+          throw forbidden("Open play ini bukan milikmu");
         const { data: existing, error: exErr } = await db
           .from("matches")
           .select("id")
           .eq("bracket_match_id", input.bracketMatchId)
           .maybeSingle();
         if (exErr) throw exErr;
-        if (existing) throw new AppError(409, "MATCH_ALREADY_EXISTS", "Match untuk bracket match ini sudah ada");
+        if (existing)
+          throw new AppError(
+            409,
+            "MATCH_ALREADY_EXISTS",
+            "Match untuk bracket match ini sudah ada",
+          );
       }
       const settings = mergeSettings(sport!, input.settings ?? {});
       const { data, error } = await db
@@ -195,7 +208,11 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
         .single();
       if (error) {
         if ((error as { code?: string }).code === "23505") {
-          throw new AppError(409, "MATCH_ALREADY_EXISTS", "Match untuk bracket match ini sudah ada");
+          throw new AppError(
+            409,
+            "MATCH_ALREADY_EXISTS",
+            "Match untuk bracket match ini sudah ada",
+          );
         }
         throw error;
       }
@@ -207,11 +224,19 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
     },
 
     /** Edit setting hanya sebelum match dimulai, supaya aturan tidak berubah di tengah permainan. */
-    async updateSettings(user: AuthUser, id: string, input: UpdateSettingsInput): Promise<MatchView> {
+    async updateSettings(
+      user: AuthUser,
+      id: string,
+      input: UpdateSettingsInput,
+    ): Promise<MatchView> {
       const row = await load(id);
       assertOwner(user, row);
       if (row.status !== "scheduled") {
-        throw new AppError(409, "MATCH_ALREADY_STARTED", "Setting tidak bisa diubah setelah match dimulai");
+        throw new AppError(
+          409,
+          "MATCH_ALREADY_STARTED",
+          "Setting tidak bisa diubah setelah match dimulai",
+        );
       }
       const settings = patchSettings(settingsOf(row), input);
       const { data, error } = await db
@@ -222,9 +247,14 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
         .select(COLUMNS);
       if (error) throw error;
       const updated = (data as Row[] | null)?.[0];
-      if (!updated) throw new AppError(409, "MATCH_ALREADY_STARTED", "Setting tidak bisa diubah setelah match dimulai");
+      if (!updated)
+        throw new AppError(
+          409,
+          "MATCH_ALREADY_STARTED",
+          "Setting tidak bisa diubah setelah match dimulai",
+        );
       const v = view(updated);
-      publish(v);
+      await publish(v);
       return v;
     },
 

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { defineModule } from "../../core/module";
 import { registerOtpRoutes } from "./service";
 

@@ -1,8 +1,8 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { feedFiltersSchema, recordSignalSchema } from "./schema";
 import { createFeedService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const feed = createFeedService(app.ctx);
 
   app.get("/home", { preHandler: app.requireRole() }, async (request) => {

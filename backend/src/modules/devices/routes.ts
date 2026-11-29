@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { liveRoute } from "../../core/realtime";
 import {
   capabilityBody,
@@ -12,7 +12,7 @@ import {
 } from "./schema";
 import { createDevicesService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const devices = createDevicesService(app.ctx);
   const sid = (params: unknown) => sessionParams.parse(params).id;
 
@@ -25,7 +25,9 @@ export async function routes(app: FastifyInstance) {
     devices.joinSession(req.user!, joinSessionBody.parse(req.body)),
   );
   // GET /api/v1/devices/sessions/:id: Status sesi dan device [login]
-  app.get("/sessions/:id", { preHandler: app.requireRole() }, (req) => devices.getSessionFor(req.user!, sid(req.params)));
+  app.get("/sessions/:id", { preHandler: app.requireRole() }, (req) =>
+    devices.getSessionFor(req.user!, sid(req.params)),
+  );
   // POST /api/v1/devices/sessions/:id/capability: Laporkan kemampuan device (resolusi, FPS) [login]
   app.post("/sessions/:id/capability", { preHandler: app.requireRole() }, (req) =>
     devices.reportCapability(req.user!, sid(req.params), capabilityBody.parse(req.body)),
@@ -48,10 +50,14 @@ export async function routes(app: FastifyInstance) {
     devices.signSegment(req.user!, sid(req.params), signSegmentBody.parse(req.body)),
   );
   // POST /api/v1/devices/sessions/:id/segments/:segmentId/uploaded: Tandai segmen siap diproses [login]
-  app.post("/sessions/:id/segments/:segmentId/uploaded", { preHandler: app.requireRole() }, (req) => {
-    const { id, segmentId } = segmentParams.parse(req.params);
-    return devices.markUploaded(req.user!, id, segmentId);
-  });
+  app.post(
+    "/sessions/:id/segments/:segmentId/uploaded",
+    { preHandler: app.requireRole() },
+    (req) => {
+      const { id, segmentId } = segmentParams.parse(req.params);
+      return devices.markUploaded(req.user!, id, segmentId);
+    },
+  );
   // POST /api/v1/devices/events: Terima batch kejadian dari yolo-service [x-service-key]
   app.post("/events", { preHandler: app.requireServiceKey }, (req) =>
     devices.ingestEvents(ingestEventsBody.parse(req.body).events),

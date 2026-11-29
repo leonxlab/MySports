@@ -1,17 +1,20 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { liveRoute } from "../../core/realtime";
 import { createMatchSchema, sportSchema, updateSettingsSchema } from "./schema";
 import { createMatchService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const match = createMatchService(app.ctx);
-  const control = (action: "start" | "pause" | "resume" | "finish" | "timeout" | "hydration") =>
+  const control =
+    (action: "start" | "pause" | "resume" | "finish" | "timeout" | "hydration") =>
     (request: { user?: import("../../core/roles").AuthUser; params: unknown }) =>
       match[action](request.user!, (request.params as { id: string }).id);
 
   // GET /api/v1/match/defaults/:sport: Nilai bawaan aturan per cabang [coach]
-  app.get<{ Params: { sport: string } }>("/defaults/:sport", { preHandler: app.requireRole("coach") }, (request) =>
-    match.defaults(sportSchema.parse(request.params.sport)),
+  app.get<{ Params: { sport: string } }>(
+    "/defaults/:sport",
+    { preHandler: app.requireRole("coach") },
+    (request) => match.defaults(sportSchema.parse(request.params.sport)),
   );
   // POST /api/v1/match: Buat match dari bracket match atau manual [coach]
   app.post("/", { preHandler: app.requireRole("coach") }, async (request, reply) =>
@@ -22,8 +25,15 @@ export async function routes(app: FastifyInstance) {
     match.get(request.params.id),
   );
   // PATCH /api/v1/match/:id/settings: Edit setting match (Coach atau User sesuai kepemilikan) [login]
-  app.patch<{ Params: { id: string } }>("/:id/settings", { preHandler: app.requireRole() }, (request) =>
-    match.updateSettings(request.user!, request.params.id, updateSettingsSchema.parse(request.body)),
+  app.patch<{ Params: { id: string } }>(
+    "/:id/settings",
+    { preHandler: app.requireRole() },
+    (request) =>
+      match.updateSettings(
+        request.user!,
+        request.params.id,
+        updateSettingsSchema.parse(request.body),
+      ),
   );
   // POST /api/v1/match/:id/start: Mulai [coach]
   app.post("/:id/start", { preHandler: app.requireRole("coach") }, control("start"));

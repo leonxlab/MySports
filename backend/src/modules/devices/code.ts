@@ -26,7 +26,7 @@ export function isValidSessionCode(code: string): boolean {
 
 /**
  * Batas percobaan kode salah per user dalam jendela waktu. Disimpan di memori proses (cukup untuk
- * satu dyno, sama seperti RealtimeHub). TODO(decision): pindah ke tabel bila backend >1 dyno.
+ * satu proses. TODO(decision): pindah ke tabel bila backend berjalan di beberapa instance.
  */
 export class AttemptLimiter {
   private failures = new Map<string, number[]>();

@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { AppError, unauthorized } from "../../core/errors";
 import {
   otpRequestSchema,
@@ -251,7 +251,7 @@ export function createAuthOtpService(ctx: {
 
 export const otpServiceSymbol = Symbol("authOtp");
 
-export function registerOtpRoutes(app: FastifyInstance) {
+export function registerOtpRoutes(app: WorkerApp) {
   const service = createAuthOtpService(app.ctx);
 
   app.post("/request", async (request) => {
