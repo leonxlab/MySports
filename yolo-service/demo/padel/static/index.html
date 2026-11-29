@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Peluit · Demo Padel</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23e3d84a%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/shared/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">●</span> Peluit <span class="muted">· Demo Padel</span></div>
+    <div id="device" class="chip muted">memeriksa GPU…</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel stage">
+      <div class="toolbar">
+        <button id="btn-sample" class="primary">Pakai klip contoh</button>
+        <label class="button">
+          Unggah klip
+          <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
+        </label>
+        <button id="btn-corners" disabled>Tandai sudut</button>
+        <button id="btn-analyze" class="primary" disabled>Analisis</button>
+        <span id="status" class="muted" role="status" aria-live="polite">Pilih klip untuk mulai.</span>
+      </div>
+
+      <div id="viewer" class="viewer empty">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <p class="placeholder">Belum ada video</p>
+      </div>
+      <p id="hint" class="hint" hidden></p>
+
+      <div class="controls">
+        <button id="btn-play" disabled aria-label="Putar atau jeda">▶</button>
+        <div id="timeline" class="timeline" aria-label="Timeline kejadian"><div id="playhead" class="playhead"></div></div>
+        <span id="clock" class="mono muted">0:00.0</span>
+      </div>
+      <div class="legend">
+        <span><i class="dot in"></i>Mendarat di dalam</span>
+        <span><i class="dot out"></i>Mendarat di luar</span>
+        <span><i class="dot wall"></i>Dinding (diabaikan)</span>
+        <span><i class="dot ball"></i>Lintasan bola</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Skor</h2>
+        <table class="score" aria-label="Papan skor">
+          <thead><tr><th></th><th>Set</th><th>Game</th><th>Poin</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><i class="team a"></i>Tim A <span class="muted">(dekat)</span></th><td id="sets-home">-</td><td id="games-home">0</td><td id="pts-home" class="pts">0</td></tr>
+            <tr><th scope="row"><i class="team b"></i>Tim B <span class="muted">(jauh)</span></th><td id="sets-away">-</td><td id="games-away">0</td><td id="pts-away" class="pts">0</td></tr>
+          </tbody>
+        </table>
+        <p id="match-state" class="muted small"></p>
+        <div class="row">
+          <button data-point="home">+1 Tim A</button>
+          <button data-point="away">+1 Tim B</button>
+          <button id="btn-undo">Batal</button>
+        </div>
+        <label class="toggle"><input id="golden" type="checkbox"> Golden point (tanpa advantage)</label>
+      </section>
+
+      <section class="panel">
+        <h2>Peta lapangan</h2>
+        <svg id="court" viewBox="-1.5 -3 13 26" role="img" aria-label="Lapangan padel 10 x 20 meter dengan titik pantulan"></svg>
+      </section>
+
+      <section class="panel">
+        <h2>Usulan AI <span id="ev-count" class="chip">0</span></h2>
+        <p class="muted small">AI hanya mengusulkan. Coach mengonfirmasi poin.</p>
+        <ol id="events" class="events"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

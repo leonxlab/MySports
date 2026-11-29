@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Peluit · Demo Bulu Tangkis</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%2211%22 r=%224%22 fill=%22%23fff%22/%3E%3Cpath d=%22M3 2h10l-3 7H6z%22 fill=%22%23ddd%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/shared/style.css">
+  <style>
+    :root { --court: #2e6b3a; --ball: #f2f2f2; --accent: #2da44e; }
+    .serve { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; }
+    .serve strong { color: var(--ball); }
+    select { font: inherit; color: var(--text); background: #222b35; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+    .field { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">◆</span> Peluit <span class="muted">· Demo Bulu Tangkis</span></div>
+    <div id="device" class="chip muted">memeriksa GPU…</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel stage">
+      <div class="toolbar">
+        <button id="btn-sample" class="primary">Pakai klip contoh</button>
+        <label class="button">
+          Unggah klip
+          <input id="file" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
+        </label>
+        <label class="field">Lapangan
+          <select id="layout" aria-label="Jenis lapangan">
+            <option value="doubles">Ganda (6,10 m)</option>
+            <option value="singles">Tunggal (5,18 m)</option>
+          </select>
+        </label>
+        <button id="btn-corners" disabled>Tandai sudut</button>
+        <button id="btn-analyze" class="primary" disabled>Analisis</button>
+      </div>
+      <p id="status" class="muted" role="status" aria-live="polite">Pilih klip untuk mulai.</p>
+
+      <div id="viewer" class="viewer empty">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <p class="placeholder">Belum ada video</p>
+      </div>
+      <p id="hint" class="hint" hidden></p>
+
+      <div class="controls">
+        <button id="btn-play" disabled aria-label="Putar atau jeda">▶</button>
+        <div id="timeline" class="timeline" aria-label="Timeline kok mendarat"><div id="playhead" class="playhead"></div></div>
+        <span id="clock" class="mono muted">0:00.0</span>
+      </div>
+      <div class="legend">
+        <span><i class="dot in"></i>Kok masuk</span>
+        <span><i class="dot out"></i>Kok keluar</span>
+        <span><i class="dot ball"></i>Lintasan kok</span>
+        <span id="tracker" class="muted"></span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Skor</h2>
+        <table class="score" aria-label="Papan skor">
+          <thead><tr><th></th><th>Game</th><th>Poin</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><i class="team a"></i>Tim A <span class="muted">(dekat)</span></th><td id="games-home">-</td><td id="pts-home" class="pts">0</td></tr>
+            <tr><th scope="row"><i class="team b"></i>Tim B <span class="muted">(jauh)</span></th><td id="games-away">-</td><td id="pts-away" class="pts">0</td></tr>
+          </tbody>
+        </table>
+        <p id="serve" class="serve"></p>
+        <p id="match-state" class="muted small"></p>
+        <div class="row">
+          <button data-point="home">+1 Tim A</button>
+          <button data-point="away">+1 Tim B</button>
+          <button id="btn-undo">Batal</button>
+        </div>
+        <label class="field">Poin per game
+          <select id="ppg" aria-label="Poin per game">
+            <option value="21">21 (BWF, batas 30)</option>
+            <option value="15">15 (batas 21)</option>
+            <option value="11">11 (batas 15)</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="panel">
+        <h2>Peta lapangan</h2>
+        <svg id="court" viewBox="-1.6 -2.6 9.3 18.6" role="img" aria-label="Lapangan bulu tangkis 6,10 x 13,40 meter dengan titik kok mendarat"></svg>
+      </section>
+
+      <section class="panel">
+        <h2>Usulan AI <span id="ev-count" class="chip">0</span></h2>
+        <p class="muted small">Kok jatuh selalu mengakhiri rally: masuk di sisi X = poin lawan X, keluar di sisi X = poin X. Coach tetap mengonfirmasi.</p>
+        <div class="row"><button id="btn-accept-all" disabled>Terima semua usulan</button></div>
+        <ol id="events" class="events"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -55,7 +55,7 @@ _rooms_lock = asyncio.Lock()
 
 
 def _predict(detector: SportDetector, sport: str, frame: np.ndarray) -> dict[str, Any]:
-    if not hasattr(detector, "model"):
+    if getattr(detector, "model", None) is None:
         raise RuntimeError(f"Model YOLO untuk {sport} belum dimuat")
 
     allowed_classes = getattr(detector, "shuttle_class_ids", None)

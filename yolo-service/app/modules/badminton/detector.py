@@ -4,7 +4,9 @@ from pathlib import Path
 from app.core.config import settings
 from app.core.detector import SegmentContext, SportDetector, register
 from app.core.events import BallLanded, BallLandedPayload, DetectionEvent, make_event_id
+from app.modules.badminton.landing import TrackPoint, classify_landing, find_landings
 from app.modules.badminton.landings import CourtObservation, detect_landings
+from app.modules.badminton.motion import MotionShuttleTracker
 from app.modules.calibration.points import CourtMapper, court_geometry, parse_calibration
 
 log = logging.getLogger(__name__)
@@ -40,11 +42,22 @@ class BadmintonDetector(SportDetector):
     """Suggest shuttle landing events using the locally supplied YOLO model."""
 
     sport = "badminton"
+    model = None  # YOLO bila folder model lokal ada; None = pelacak gerak (motion.py)
+    tracker_name = "gerak (MOG2)"
 
     def load(self) -> None:
+        try:
+            model_dir = _local_model_dir()
+        except FileNotFoundError:
+            # YOLO COCO tidak mengenal kok (0 deteksi, diuji 27 Nov 2026), jadi tanpa checkpoint
+            # badminton dipakai pelacak gerak klasik. Jalurnya: motion.py -> landing.py.
+            log.warning("badminton: model YOLO lokal tidak ada, memakai pelacak gerak")
+            self.model = None
+            return
+
         from ultralytics import YOLO
 
-        weights_path = _local_model_dir() / WEIGHTS_NAME
+        weights_path = model_dir / WEIGHTS_NAME
         if not weights_path.is_file():
             raise FileNotFoundError(f"Bobot YOLO badminton tidak ditemukan: {weights_path}")
         self.model = YOLO(str(weights_path))
@@ -61,6 +74,7 @@ class BadmintonDetector(SportDetector):
                 f"Bobot {weights_path} tidak memiliki kelas shuttle/shuttlecock/ball; "
                 f"kelas model: {list(names.values()) if isinstance(names, dict) else list(names)}"
             )
+        self.tracker_name = f"YOLO {weights_path.name}"
         log.info(
             "badminton YOLO model loaded",
             extra={"device": self.device, "shuttle_class_ids": sorted(self.shuttle_class_ids)},
@@ -83,8 +97,10 @@ class BadmintonDetector(SportDetector):
                 extra={"segment_id": str(ctx.segment_id), "camera": ctx.camera},
             )
             return []
-        if not hasattr(self, "model"):
-            raise RuntimeError("BadmintonDetector.load() must run before process()")
+        if self.model is None:
+            mapper = CourtMapper.from_calibration(calibration, ctx.camera)
+            track, frame_size = self.track_shuttle(video_path, ctx.start_offset_ms)
+            return self.events_from_track(track, frame_size, mapper, ctx)
 
         import cv2
 
@@ -136,6 +152,76 @@ class BadmintonDetector(SportDetector):
             capture.release()
 
         return events_from_observations(observations, calibration.layout, ctx)
+
+    def track_shuttle(
+        self, video_path: Path, start_offset_ms: int
+    ) -> tuple[list[TrackPoint], tuple[int, int]]:
+        """Satu titik kok per frame (piksel). Dipakai jalur pelacak gerak dan demo web."""
+        if self.model is None:
+            return MotionShuttleTracker().track(video_path, start_offset_ms)
+
+        import cv2
+
+        cap = cv2.VideoCapture(str(video_path))
+        track: list[TrackPoint] = []
+        try:
+            fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+            size = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+            frame_idx = -1
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                frame_idx += 1
+                result = self.model.predict(
+                    frame,
+                    conf=CONFIDENCE_THRESHOLD,
+                    classes=sorted(self.shuttle_class_ids),
+                    verbose=False,
+                )[0]
+                if result.boxes is None or len(result.boxes) == 0:
+                    continue
+                best = int(result.boxes.conf.argmax())
+                x1, _, x2, y2 = result.boxes.xyxy[best].tolist()
+                track.append(
+                    TrackPoint(
+                        t_ms=start_offset_ms + int(frame_idx * 1000 / fps),
+                        x=(x1 + x2) / 2,
+                        y=y2,  # titik sentuh lantai = tepi bawah kotak kok
+                        confidence=float(result.boxes.conf[best]),
+                    )
+                )
+        finally:
+            cap.release()
+        return track, size
+
+    def events_from_track(
+        self,
+        track: list[TrackPoint],
+        frame_size: tuple[int, int],
+        mapper: CourtMapper,
+        ctx: SegmentContext,
+    ) -> list[DetectionEvent]:
+        """Lintasan piksel -> event lewat `landing.py`. Dipisah dari video supaya bisa diuji."""
+        events: list[DetectionEvent] = []
+        for cand in find_landings(track):
+            landing = classify_landing(cand, mapper, frame_size)
+            events.append(
+                BallLanded(
+                    event_id=make_event_id(
+                        ctx.segment_id, "ball_landed", landing.t_ms, len(events)
+                    ),
+                    session_id=ctx.session_id,
+                    match_id=ctx.match_id,
+                    segment_id=ctx.segment_id,
+                    camera=ctx.camera,
+                    sport="badminton",
+                    timestamp_ms=landing.t_ms,
+                    confidence=landing.confidence,
+                    payload=BallLandedPayload(in_bounds=landing.in_bounds, side=landing.side),
+                )
+            )
+        return events
 
 
 def events_from_observations(
