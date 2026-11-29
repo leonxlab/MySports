@@ -14,6 +14,7 @@ interface SessionContextValue {
   isLoading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  signOut: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -102,6 +103,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     await syncSession(activeSession.current);
   }, [syncSession]);
 
+  const signOut = useCallback(async () => {
+    const { error: signOutError } = await getSupabase().auth.signOut();
+    if (signOutError) throw signOutError;
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
     if (isLocalDemoMode()) {
@@ -151,7 +157,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [syncSession]);
 
   return (
-    <SessionContext.Provider value={{ user, me, isLoading, error, refresh }}>
+    <SessionContext.Provider value={{ user, me, isLoading, error, refresh, signOut }}>
       {children}
     </SessionContext.Provider>
   );

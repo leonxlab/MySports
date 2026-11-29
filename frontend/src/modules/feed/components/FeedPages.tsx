@@ -147,7 +147,7 @@ function FeedCard({ item, personalized }: { item: FeedItem; personalized: boolea
       }
       replyHref={itemHref}
       sport={
-        item.sport ? (sports.find((sport) => sport.value === item.sport)?.label ?? item.sport) : ""
+        item.sport ? sports.find((sport) => sport.value === item.sport)?.label ?? item.sport : ""
       }
       time={new Date(item.created_at).toLocaleString("id-ID", {
         day: "numeric",
@@ -161,7 +161,7 @@ function FeedCard({ item, personalized }: { item: FeedItem; personalized: boolea
 }
 
 function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; showTabs: boolean }) {
-  const { user } = useMe();
+  const { user, me } = useMe();
   const [tab, setTab] = useState<"home" | "following" | "explore">(initialTab);
   const [sport, setSport] = useState<CommunitySport | "">("");
   const [contentKind, setContentKind] = useState<FeedContentKind | "">("");
@@ -399,6 +399,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
       <main className="home-main">
         {tab === "home" ? (
           <Composer
+            avatarUrl={me?.photo_url}
             href={user ? "/community/new" : "/login"}
             prompt={
               user

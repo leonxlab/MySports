@@ -74,18 +74,24 @@ export function ChipFilter({
 export function Composer({
   prompt,
   href,
+  avatarUrl,
   actionLabel = "Posting",
   children,
 }: {
   prompt: string;
   href: string;
+  avatarUrl?: string | null;
   actionLabel?: string;
   children?: ReactNode;
 }) {
   return (
     <section aria-label="Buat postingan" className={styles.composer}>
       <span aria-hidden="true" className={styles.avatar}>
-        K
+        <img
+          alt=""
+          className={avatarUrl ? styles.avatarPhoto : styles.avatarLogo}
+          src={avatarUrl || "/brand/peluit-mark.png"}
+        />
       </span>
       <Link className={styles.composerPrompt} href={href}>
         {prompt}
@@ -179,8 +185,8 @@ export function PostCard({
       typeof window !== "undefined" && shareUrl
         ? new URL(shareUrl, window.location.origin).toString()
         : typeof window !== "undefined"
-          ? window.location.href
-          : "";
+        ? window.location.href
+        : "";
     try {
       await navigator.clipboard.writeText(url);
       setMessage("Tautan berhasil disalin.");
