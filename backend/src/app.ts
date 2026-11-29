@@ -1,45 +1,69 @@
-import cors from "@fastify/cors";
-import websocket from "@fastify/websocket";
-import Fastify from "fastify";
+import { cors } from "hono/cors";
 import { ZodError } from "zod";
 import { registerAuth } from "./core/auth";
 import type { AppContext } from "./core/context";
 import { AppError } from "./core/errors";
+import { createWorkerRouter, HonoApiApp } from "./core/worker-app";
 import { modules } from "./modules";
 
 export async function buildApp(ctx: AppContext) {
-  const app = Fastify({ logger: ctx.env.NODE_ENV !== "test" });
+  const app = new HonoApiApp();
 
-  app.decorate("ctx", ctx);
-  await app.register(cors, { origin: ctx.env.CORS_ORIGINS.split(",").map((s) => s.trim()) });
-  await app.register(websocket);
-  registerAuth(app);
+  app.use(
+    "*",
+    cors({
+      origin: ctx.env.CORS_ORIGINS.split(",").map((origin) => origin.trim()),
+      allowHeaders: ["Authorization", "Content-Type", "x-service-key"],
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    }),
+  );
 
-  app.setErrorHandler((err, _req, reply) => {
-    if (err instanceof AppError) {
-      return reply.code(err.status).send({ error: { code: err.code, message: err.message } });
+  app.onError((error, context) => {
+    if (error instanceof AppError) {
+      return new Response(JSON.stringify({ error: { code: error.code, message: error.message } }), {
+        status: error.status,
+        headers: { "content-type": "application/json; charset=UTF-8" },
+      });
     }
-    if (err instanceof ZodError) {
-      return reply
-        .code(400)
-        .send({ error: { code: "VALIDATION_ERROR", message: "Input tidak valid", details: err.issues } });
+    if (error instanceof ZodError) {
+      return context.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Input tidak valid",
+            details: error.issues,
+          },
+        },
+        400,
+      );
     }
-    app.log.error(err);
-    return reply.code(500).send({ error: { code: "INTERNAL", message: "Terjadi kesalahan server" } });
+    if (error instanceof SyntaxError) {
+      return context.json(
+        { error: { code: "INVALID_JSON", message: "Body bukan JSON yang valid" } },
+        400,
+      );
+    }
+    console.error(error);
+    return context.json({ error: { code: "INTERNAL", message: "Terjadi kesalahan server" } }, 500);
   });
 
-  app.get("/health", async () => ({ status: "ok" }));
+  app.notFound((context) =>
+    context.json({ error: { code: "NOT_FOUND", message: "Not Found" } }, 404),
+  );
 
-  // cek integrasi: dipakai operator untuk memastikan URL dan x-service-key benar
-  // (dipanggil dari yolo-service/GPU host dengan header service, lihat docs/environment.md)
-  app.get("/healthz", { preHandler: app.requireServiceKey }, async () => ({
+  const router = createWorkerRouter(app, ctx);
+  app.moduleRoutes = router;
+  registerAuth(router);
+
+  router.get("/health", async () => ({ status: "ok" }));
+  router.get("/healthz", { preHandler: router.requireServiceKey }, async () => ({
     status: "ok",
     service: "backend",
     app: "peluit",
   }));
 
-  for (const mod of modules) {
-    await app.register(async (scope) => mod.register(scope), { prefix: `/api/v1/${mod.name}` });
+  for (const module of modules) {
+    await router.register(module.register, { prefix: `/api/v1/${module.name}` });
   }
 
   return app;

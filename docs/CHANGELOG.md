@@ -1,10 +1,11 @@
 # Perubahan
 
-## 2026-11-29 — Fondasi deployment frontend Cloudflare dan Resend HTTP
+## 2026-11-29 — Migrasi awal backend ke Cloudflare Worker
 
-- Frontend Next.js mendapat konfigurasi OpenNext/Wrangler serta perintah preview, deploy, upload, dan type generation untuk Cloudflare Workers.
-- Pengiriman OTP berpindah dari Nodemailer/SMTP ke Resend HTTP API; kegagalan HTTP tidak dianggap sebagai pengiriman berhasil.
-- Backend masih Fastify/Heroku dan realtime masih memakai in-memory hub. Hono, Durable Objects, DOKU/iPaymu, penyatuan domain, dan verifikasi sandbox masih belum selesai.
+- Backend API berpindah dari Fastify ke Hono; frontend OpenNext dan API Hono diarahkan melalui satu Worker/domain.
+- WebSocket realtime memakai Durable Object; YOLO tetap pada host GPU terpisah dan mengirim hasil secara outbound.
+- Pengiriman OTP memakai Resend HTTP API.
+- Deployment Cloudflare dan integrasi realtime production belum diuji pada akun staging. DOKU/iPaymu dan uji sandbox payment belum diimplementasikan.
 
 ## 2026-11-22 — Gateway pembayaran LxPay (QRIS) + rampungkan modul payments
 

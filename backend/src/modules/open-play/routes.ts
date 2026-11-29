@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import {
   createOpenPlaySchema,
   memberSearchSchema,
@@ -7,7 +7,7 @@ import {
 } from "./schema";
 import { createOpenPlayService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const openPlay = createOpenPlayService(app.ctx);
 
   // GET /api/v1/open-play: Cari open play berdasarkan jarak, cabang, tanggal [publik]

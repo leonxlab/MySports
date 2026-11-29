@@ -1,4 +1,3 @@
-import "dotenv/config";
 import { z } from "zod";
 
 const schema = z.object({
@@ -22,7 +21,7 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+export function loadEnv(source: Record<string, unknown> = process.env): Env {
   const parsed = schema.safeParse(source);
   if (!parsed.success) {
     console.error("Env tidak valid:", parsed.error.flatten().fieldErrors);

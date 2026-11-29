@@ -3,88 +3,111 @@
 | Layanan | Tempat | Folder |
 | --- | --- | --- |
 | Database, auth, storage | Supabase | `supabase/` |
-| Backend API (belum dimigrasi) | Heroku/Fastify | `backend/` |
-| Frontend web | Cloudflare Workers/OpenNext | `frontend/` |
-| yolo-service | GPU hosting sewa (belum dipilih) | `yolo-service/` |
+| Frontend Next.js/OpenNext + API Hono | Satu Cloudflare Worker dan domain | `frontend/` + `backend/` |
+| Realtime WebSocket | Cloudflare Durable Objects | Binding `REALTIME` |
+| YOLO inference | Host GPU lokal/sewa | `yolo-service/` |
+
+## Prasyarat
+
+- Node.js 20 atau lebih baru.
+- Akun Cloudflare dengan Workers aktif.
+- Proyek Supabase yang migrasinya sudah diterapkan.
+- Dependencies backend dan frontend terpasang, karena Worker frontend mengimpor entrypoint API:
+
+```powershell
+cd backend
+npm ci
+cd ..\frontend
+npm ci
+npx wrangler login
+```
+
+Jalankan perintah Wrangler berikut dari folder `frontend`.
+
+## Environment Cloudflare
+
+Atur `CORS_ORIGINS`, `LXPAY_BASE_URL`, `PAYMENT_PROVIDER`, `RESEND_FROM_EMAIL`, dan `SUPABASE_URL` sebagai Worker Variables. Masukkan kredensial sebagai Worker Secrets, bukan ke `wrangler.jsonc`, Git, atau bundle frontend:
+
+```powershell
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+npx wrangler secret put YOLO_SERVICE_KEY
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put OTP_PEPPER
+npx wrangler secret put PAYMENT_WEBHOOK_SECRET
+npx wrangler secret put LXPAY_API_KEY
+npx wrangler secret put LXPAY_WEBHOOK_SECRET
+```
+
+Gunakan key acak minimal 32 karakter untuk `YOLO_SERVICE_KEY` dan `OTP_PEPPER`. Isi `CORS_ORIGINS` dengan origin aplikasi Cloudflare yang tepat. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan backend; frontend memakai anon key.
+
+Untuk build lokal, isi `frontend/.env.local` dengan variabel publik berikut. Jangan masukkan secret backend ke file ini:
+
+```dotenv
+NEXT_PUBLIC_API_URL=https://<worker-domain>
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-key>
+```
+
+`NEXT_PUBLIC_API_URL` harus origin Worker yang sama, bukan URL API terpisah atau `localhost`. Frontend dan endpoint `/api/v1/*` kemudian berbagi domain. Binding `REALTIME` dan migrasi Durable Object sudah didefinisikan di `frontend/wrangler.jsonc`.
 
 ## Supabase
 
-1. Buat proyek di supabase.com. Catat project ref, URL, anon key, service role key.
-2. `supabase link --project-ref <ref>` lalu `supabase db push`.
-3. Cek bucket `media`, `segments`, `models` sudah ada (dibuat oleh migrasi pertama).
-4. Paket gratis membatasi file 50 MB. Itu cukup untuk uji, tapi pilih paket sebelum peluncuran.
+Jalankan perintah Supabase dari root repository. Database production saat ini sudah sinkron dengan migrasi lokal. Periksa sebelum mengirim migrasi baru:
 
-## Cloudflare Workers (frontend OpenNext)
+```powershell
+npx supabase link --project-ref <project-ref>
+npx supabase migration list --remote
+npx supabase db push --remote --dry-run
+```
 
-Frontend Next.js menggunakan adapter OpenNext. Dari folder `frontend/`:
+Jangan jalankan `db push` tanpa `--remote` kecuali Supabase local stack memang sedang berjalan. Pastikan bucket `media`, `segments`, dan `models` tersedia.
 
-```bash
-npm install
-npx wrangler login
+## Build dan deploy Cloudflare
+
+Jalankan typecheck dan test backend, lalu typecheck dan preview Worker dari folder masing-masing:
+
+```powershell
+cd ..\backend
+npm run typecheck
+npm test
+cd ..\frontend
+npm run typecheck
 npm run preview:cloudflare
+```
+
+Jika preview berhasil dan secrets/variables serta `NEXT_PUBLIC_*` sudah diisi, deploy:
+
+```powershell
 npm run deploy:cloudflare
 ```
 
-Sediakan `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` pada environment build. Nilai `NEXT_PUBLIC_*` bersifat publik dan akan masuk ke bundle browser; jangan masukkan `SUPABASE_SERVICE_ROLE_KEY` atau kredensial provider. Local Worker env dapat dimulai dari `frontend/.dev.vars.example` (salin ke `.dev.vars`, file lokal tersebut diabaikan Git).
+Wrangler akan deploy Worker `peluit-web`, binding Durable Object realtime, dan frontend OpenNext. Setelah deploy, cek `https://<worker-domain>/health` dan endpoint API yang memerlukan autentikasi. Hubungkan custom domain dari Cloudflare Workers → Settings → Domains & Routes.
 
-**Batasan saat ini:** ini hanya memindahkan frontend. API masih Fastify/Heroku, sehingga frontend dan API belum satu Worker/domain. Jangan matikan deployment API Heroku sampai port Hono dan tes kompatibilitasnya selesai.
+OpenNext memperingatkan bahwa build di Windows/PowerShell belum sepenuhnya didukung; gunakan WSL jika build lokal gagal atau tidak konsisten. Wrangler juga memperingatkan bahwa binding Durable Object internal tidak tersedia pada local preview ini, jadi preview lokal bukan bukti realtime production berfungsi. Uji WebSocket pada staging Cloudflare sebelum go-live.
 
-## Heroku (backend Fastify saat ini)
+## YOLO pada host GPU
 
-Heroku men-deploy akar repo, sedangkan API ada di `backend/`. Cara paling ringkas: buildpack subdir.
+YOLO tetap di mesin GPU dan berkomunikasi keluar; Cloudflare tidak menghubungkan langsung ke localhost GPU. Di `yolo-service/.env`, isi:
 
-```bash
-heroku create <nama-app-api>
-heroku buildpacks:add -i 1 https://github.com/timanovsky/subdir-heroku-buildpack
-heroku buildpacks:add -i 2 heroku/nodejs
-heroku config:set PROJECT_PATH=backend
-
-heroku config:set \
-  SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
-  YOLO_SERVICE_KEY=... CORS_ORIGINS=https://<domain-vercel>
+```dotenv
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<supabase-service-role-key>
+BACKEND_URL=https://<worker-domain>
+YOLO_SERVICE_KEY=<nilai-sama-dengan-secret-cloudflare>
 ```
 
-Lalu di dashboard Heroku: Deploy → GitHub → pilih repo → branch `main` → Enable Automatic Deploys. Cek buildpack itu masih terawat sebelum dipakai. Workflow CI GitHub Actions tidak digunakan; validasi dilakukan lokal sebelum merge.
+`BACKEND_URL` adalah origin Worker, tanpa suffix `/api/v1`. YOLO mengirim hasil ke `POST {BACKEND_URL}/api/v1/devices/events` dengan header `x-service-key`. Worker mengambil pekerjaan dan file melalui Supabase; video tetap di Supabase Storage dan tidak melewati Worker.
 
-Catatan:
-- Router Heroku memutus request yang tidak dijawab dalam 30 detik. Karena itu video tidak pernah lewat backend, hanya signed URL.
-- WebSocket jalan di dyno web biasa. Dengan lebih dari satu dyno, `RealtimeHub` perlu diganti (Supabase Realtime atau Redis).
-- Kredit Heroku mahasiswa berakhir setelah 24 bulan. Siapkan anggaran sebelum itu.
-
-## GPU hosting (yolo-service)
-
-Penyedia dan jadwal nyala-matinya belum diputuskan (pertanyaan terbuka #3). Langkah di bawah berlaku untuk penyedia mana pun yang memberi mesin Linux dengan GPU NVIDIA dan Docker.
-
-yolo-service berjalan di **host terpisah** dari app utama (frontend Cloudflare Workers + backend Fastify/Heroku). Titik temu dan variabel yang harus cocok dirangkum di [`docs/environment.md`](environment.md) bagian "Integrasi antar host".
-
-1. Ukur dulu di laptop RTX: catat FPS, memori GPU, dan detik proses per menit video di `docs/benchmarks.md`. Pilih paket GPU dari angka itu.
-2. Di mesin sewa: pasang Docker dan NVIDIA Container Toolkit.
-3. `git clone` repo, lalu `git checkout yolo-vX.Y.Z` (hanya tag rilis).
-4. `cd yolo-service && cp .env.example .env`, isi `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKEND_URL` (URL Heroku), `YOLO_SERVICE_KEY`.
-5. `docker compose up -d --build`.
-6. Unduh bobot: `docker compose exec worker python -m scripts.download_models <file>.pt`.
-7. Cek `curl localhost:8000/gpu`, `curl localhost:8001/metrics`, dan lihat log worker.
-
-Biaya GPU berjalan selama mesin menyala. Matikan mesin bila tidak ada match.
-
-Worker mengekspos metrik antrean di port 8001. Docker Compose merestart layanan yang gagal,
-memeriksa healthcheck API/worker, dan membatasi log container ke tiga file berukuran 10 MB.
-
-## Rilis YOLO
+Di host GPU, jalankan Docker/NVIDIA Container Toolkit, lalu:
 
 ```bash
-git tag yolo-v0.1.0 && git push origin yolo-v0.1.0
+cd yolo-service
+docker compose up -d --build
+docker compose exec worker python -m scripts.download_models <file>.pt
 ```
 
-Tag dibuat setelah versi itu lolos uji di laptop RTX.
+Uji koneksi outbound dari host GPU ke endpoint Worker menggunakan `x-service-key`. Jangan publikasikan port API YOLO ke internet jika tidak diperlukan.
 
-## Checklist sebelum go-live
+## Catatan status
 
-- [ ] `CORS_ORIGINS` berisi origin frontend Cloudflare produksi (dipisah koma, tanpa spasi).
-- [ ] `YOLO_SERVICE_KEY` acak ≥16 karakter dan identik di backend dan yolo-service; rotasi dilakukan di keduanya bersamaan.
-- [ ] Service role key hanya ada di backend dan yolo-service (server-side), tidak pernah di frontend.
-- [ ] Smoke test: `curl https://<backend>/health` tanpa key → `{"status":"ok"}`; `curl https://<backend>/healthz` dengan `x-service-key` → `{"status":"ok","app":"peluit"}`.
-- [ ] Dari GPU host: `curl $BACKEND_URL/healthz -H "x-service-key: ..."` untuk memastikan URL publik dan shared key benar.
-- [ ] Proteksi branch `main` aktif; admin pertama sudah dibuat lewat [docs/admin-bootstrap.md](admin-bootstrap.md).
-- [ ] LxPay sandbox diverifikasi dengan merchant; DOKU/iPaymu belum diimplementasi atau diverifikasi.
-- [ ] Migrasi backend Hono, Durable Objects, dan deployment satu Worker/domain belum selesai.
+Backend API kini menggunakan Hono dan entrypoint satu Worker serta Durable Object sudah dikonfigurasi. Deployment production dan integration test Cloudflare/DO tetap perlu diverifikasi. DOKU dan iPaymu belum diimplementasikan; sandbox payment dan uji end-to-end dengan GPU nyata juga belum dilakukan.

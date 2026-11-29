@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildApp } from "../src/app";
 import type { AppContext } from "../src/core/context";
-import { RealtimeHub } from "../src/core/realtime";
+import { TestRealtimeHub } from "./realtime-hub";
 import { createCommunityService } from "../src/modules/community/service";
 import { createThreadSchema, signMediaSchema } from "../src/modules/community/schema";
 import { testEnv } from "./helpers";
@@ -198,7 +198,7 @@ describe("community service", () => {
     const app = await buildApp({
       env: testEnv,
       supabase: supabase as unknown as SupabaseClient,
-      realtime: new RealtimeHub(),
+      realtime: new TestRealtimeHub(),
     });
 
     try {

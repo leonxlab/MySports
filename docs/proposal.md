@@ -3,6 +3,8 @@ Skor, statistik & open play olahraga
 
 Nov 7, 2026 (diperbarui 8 Nov 2026) · @Jonathan
 
+> **Update infrastruktur (29 Nov 2026):** keputusan terbaru menggantikan asumsi hosting lama di dokumen ini. Frontend Next.js/OpenNext dan API Hono berjalan pada satu Cloudflare Worker, realtime memakai Durable Objects, Supabase tetap menjadi layanan data, dan YOLO berjalan pada host GPU terpisah. Lihat [`docs/deploy.md`](deploy.md).
+
 ## Ringkasan Produk
 
 Aplikasi ini menyatukan pemain, coach, dan pemilik lapangan untuk join open play, menghitung skor otomatis dengan AI, dan melacak statistik di lima cabang olahraga.

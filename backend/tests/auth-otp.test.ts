@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import { testEnv } from "./helpers";
-import { RealtimeHub } from "../src/core/realtime";
+import { TestRealtimeHub } from "./realtime-hub";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -40,7 +40,8 @@ function pgMock(result: unknown = { data: [], error: null }) {
     },
   };
   Object.assign(chain, api);
-  (chain as unknown as { then: (cb: (r: unknown) => unknown) => unknown }).then = (cb) => cb(result);
+  (chain as unknown as { then: (cb: (r: unknown) => unknown) => unknown }).then = (cb) =>
+    cb(result);
   return chain;
 }
 
@@ -80,7 +81,7 @@ function otpSupabase(opts: { existingUser?: boolean } = {}) {
 }
 
 async function buildOtpApp(supabase: SupabaseClient) {
-  const app = await buildApp({ env: testEnv, supabase, realtime: new RealtimeHub() });
+  const app = await buildApp({ env: testEnv, supabase, realtime: new TestRealtimeHub() });
   await app.ready();
   return app;
 }
@@ -234,7 +235,9 @@ describe("auth-otp rate limit (unit service)", () => {
       fetchImpl: async () => new Response(null, { status: 403 }),
     });
 
-    await expect(service.request({ email: "dev@y.co", purpose: "signup" }, undefined)).rejects.toMatchObject({
+    await expect(
+      service.request({ email: "dev@y.co", purpose: "signup" }, undefined),
+    ).rejects.toMatchObject({
       status: 502,
       code: "OTP_SEND_FAILED",
     });

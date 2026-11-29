@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildApp } from "../src/app";
 import type { AppContext } from "../src/core/context";
-import { RealtimeHub } from "../src/core/realtime";
+import { TestRealtimeHub } from "./realtime-hub";
 import { createAdminService } from "../src/modules/admin/service";
 import { listAuditSchema } from "../src/modules/admin/schema";
 import { testEnv } from "./helpers";
@@ -148,7 +148,7 @@ function createAdminFixture() {
   const ctx: AppContext = {
     env: testEnv,
     supabase: supabase as unknown as SupabaseClient,
-    realtime: new RealtimeHub(),
+    realtime: new TestRealtimeHub(),
   };
   return { ctx, rows, supabase };
 }
@@ -191,13 +191,25 @@ describe("admin module", () => {
   it("writes audit rows only for successful admin mutations on role-protected routes", async () => {
     const { ctx, rows } = createAdminFixture();
     const app = await buildApp(ctx);
-    app.post("/audit-test", { preHandler: app.requireRole("coach") }, async () => ({ ok: true }));
-    app.get("/audit-test-get", { preHandler: app.requireRole("coach") }, async () => ({
-      ok: true,
-    }));
-    app.post("/audit-test-failure", { preHandler: app.requireRole("coach") }, async () => {
-      throw new Error("failed mutation");
-    });
+    app.moduleRoutes.post(
+      "/audit-test",
+      { preHandler: app.moduleRoutes.requireRole("coach") },
+      async () => ({ ok: true }),
+    );
+    app.moduleRoutes.get(
+      "/audit-test-get",
+      { preHandler: app.moduleRoutes.requireRole("coach") },
+      async () => ({
+        ok: true,
+      }),
+    );
+    app.moduleRoutes.post(
+      "/audit-test-failure",
+      { preHandler: app.moduleRoutes.requireRole("coach") },
+      async () => {
+        throw new Error("failed mutation");
+      },
+    );
     await app.ready();
 
     const adminResponse = await app.inject({

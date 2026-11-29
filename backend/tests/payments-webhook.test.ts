@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
-import { RealtimeHub } from "../src/core/realtime";
+import { TestRealtimeHub } from "./realtime-hub";
 import { FAKE_SIGNATURE_HEADER, signFake } from "../src/modules/payments/gateway";
 import { createFakeSupabase } from "./fakeSupabase";
 import { testEnv } from "./helpers";
@@ -8,10 +8,14 @@ import { testEnv } from "./helpers";
 async function appWith(provider: string) {
   const fake = createFakeSupabase({ payments: [] });
   const env = { ...testEnv, PAYMENT_PROVIDER: provider, PAYMENT_WEBHOOK_SECRET: "s3cret" };
-  return buildApp({ env, supabase: fake.db as never, realtime: new RealtimeHub() });
+  return buildApp({ env, supabase: fake.db as never, realtime: new TestRealtimeHub() });
 }
 
-const post = (app: Awaited<ReturnType<typeof appWith>>, body: string, headers: Record<string, string> = {}) =>
+const post = (
+  app: Awaited<ReturnType<typeof appWith>>,
+  body: string,
+  headers: Record<string, string> = {},
+) =>
   app.inject({
     method: "POST",
     url: "/api/v1/payments/webhook/fake",
@@ -29,13 +33,17 @@ describe("POST /payments/webhook/:provider", () => {
   });
 
   it("signature benar tetapi referensi tidak dikenal diabaikan", async () => {
-    const res = await post(await appWith("fake"), body, { [FAKE_SIGNATURE_HEADER]: signFake(body, "s3cret") });
+    const res = await post(await appWith("fake"), body, {
+      [FAKE_SIGNATURE_HEADER]: signFake(body, "s3cret"),
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ outcome: "ignored" });
   });
 
   it("signature dihitung dari byte asli: spasi tambahan membuatnya tidak cocok", async () => {
-    const res = await post(await appWith("fake"), body + " ", { [FAKE_SIGNATURE_HEADER]: signFake(body, "s3cret") });
+    const res = await post(await appWith("fake"), body + " ", {
+      [FAKE_SIGNATURE_HEADER]: signFake(body, "s3cret"),
+    });
     expect(res.statusCode).toBe(401);
   });
 
@@ -45,7 +53,9 @@ describe("POST /payments/webhook/:provider", () => {
   });
 
   it("checkout tanpa token menjawab 401 dan JSON body tetap bisa diurai", async () => {
-    const res = await (await appWith("fake")).inject({
+    const res = await (
+      await appWith("fake")
+    ).inject({
       method: "POST",
       url: "/api/v1/payments/checkout",
       payload: { targetType: "open_play", targetId: "x" },

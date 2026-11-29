@@ -1,8 +1,8 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { createAdminService } from "./service";
 import { listAuditSchema } from "./schema";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const admin = createAdminService(app.ctx);
 
   app.get("/overview", { preHandler: app.requireRole("admin") }, () => admin.getOverview());

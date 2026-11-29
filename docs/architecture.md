@@ -3,16 +3,16 @@
 Ringkasan dari `docs/proposal.md` bagian Arsitektur. Kalau dokumen ini dan proposal berbeda, proposal yang benar (lalu perbaiki dokumen ini).
 
 ```
-Web (Next.js/OpenNext, Cloudflare Worker) ──► Backend API (Fastify, Heroku) ──► Supabase (Postgres, Auth, Storage)
-App iOS/Android (nanti) ────────────────────►         REST + WebSocket                  ▲        ▲
-Kamera (browser) ── upload segmen lewat signed URL ────────────────────────────────────┘        │
-                                                                                                 │
-                                     yolo-service (GPU lokal/sewa) ── ambil antrean ─────────────┘
-                                              │
-                                              └── kirim event outbound ──► Backend API (/devices/events)
+Web (Next.js/OpenNext) ──┐
+                         ├── Cloudflare Worker (Hono API + frontend router) ──► Supabase
+App iOS/Android (nanti) ─┘                         │                           (Postgres, Auth, Storage)
+                                                   ├── Durable Objects (WebSocket realtime)
+Kamera (browser) ── signed URL ────────────────────┘
+                                                   ▲
+                         yolo-service (GPU lokal/sewa), koneksi outbound
 ```
 
-**Status migrasi (2026-11-29):** target OpenNext untuk frontend telah ditambahkan. Backend tetap Fastify/Heroku dan realtime tetap memakai in-memory hub; Hono, Durable Objects, serta satu Worker/domain belum tersedia. YOLO tetap di luar Cloudflare.
+**Status migrasi:** Frontend menggunakan OpenNext; backend API menggunakan Hono. Entry Worker mengarahkan `/api/*` dan health endpoint ke Hono, halaman lain ke OpenNext, dengan Durable Object untuk realtime. Deployment dan end-to-end Cloudflare tetap perlu diverifikasi pada akun production. YOLO tetap di luar Cloudflare.
 
 ## Pembagian tanggung jawab
 
@@ -29,7 +29,7 @@ Kamera (browser) ── upload segmen lewat signed URL ────────�
 2. Kamera minta signed URL ke `POST /devices/sessions/:id/segments/sign`, lalu mengunggah **langsung ke Supabase Storage**. Tidak melewati backend karena upload video besar perlu tetap terpisah dari request API.
 3. Kamera memanggil `.../segments/:segmentId/uploaded`. Baris `video_segments` berstatus `queued`.
 4. Worker YOLO memanggil `claim_next_segment()`, mengunduh segmen, mendeteksi, lalu mengirim batch event ke `POST /devices/events` (header `x-service-key`, kontrak di `contracts/`).
-5. Backend menyimpan event ke `score_events` berstatus `suggested` (kunci `event_id`, aman dikirim ulang) dan menyiarkannya lewat WebSocket ke controller Coach.
+5. Backend menyimpan event ke `score_events` berstatus `suggested` (kunci `event_id`, aman dikirim ulang) dan menyiarkannya lewat Durable Object WebSocket ke controller Coach.
 6. Coach mengonfirmasi atau mengoreksi di controller. Backend menerapkan aturan skor cabang dan memperbarui statistik.
 7. Event `play_activity` masuk ke modul `level` untuk XP.
 8. Worker menghapus segmen dari Storage. Hanya skor, statistik, dan menit main yang tertinggal.

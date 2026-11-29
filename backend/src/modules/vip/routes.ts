@@ -1,5 +1,5 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   // Sengaja kosong. Lihat README modul.
 }

@@ -1,7 +1,7 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { todo } from "../../core/errors";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   // GET /api/v1/level/me: Level dan XP sendiri [login]
   app.get("/me", { preHandler: app.requireRole() }, todo("Level dan XP sendiri"));
   // GET /api/v1/level/users/:userId: Level pemain lain [login]

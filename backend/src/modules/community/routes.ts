@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import {
   addPostSchema,
   createReportSchema,
@@ -11,7 +11,7 @@ import {
 } from "./schema";
 import { createCommunityService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const community = createCommunityService(app.ctx);
 
   app.get("/threads", async (request) => {

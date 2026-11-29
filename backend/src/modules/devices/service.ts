@@ -1,10 +1,16 @@
-import type { AppContext } from "../../core/context";
+import { publishRealtime, type AppContext } from "../../core/context";
 import { AppError, forbidden, notFound } from "../../core/errors";
 import type { AuthUser } from "../../core/roles";
 import { createMatchApi, type MatchApi } from "../match";
 import { createScoringApi, type ScoringApi } from "../scoring";
 import type { IngestResult } from "../scoring/service";
-import { AttemptLimiter, CODE_TTL_MINUTES, generateSessionCode, isValidSessionCode, normalizeSessionCode } from "./code";
+import {
+  AttemptLimiter,
+  CODE_TTL_MINUTES,
+  generateSessionCode,
+  isValidSessionCode,
+  normalizeSessionCode,
+} from "./code";
 import {
   calibrationSchema,
   type Calibration,
@@ -63,7 +69,8 @@ interface SegmentRow {
   status: "pending_upload" | "queued" | "processing" | "done" | "failed";
 }
 
-const SESSION_COLUMNS = "id, match_id, coach_id, pair_code, status, calibration, expires_at, consent_at, sport, created_at";
+const SESSION_COLUMNS =
+  "id, match_id, coach_id, pair_code, status, calibration, expires_at, consent_at, sport, created_at";
 const DEVICE_COLUMNS = "id, session_id, user_id, role, capability, joined_at, last_seen_at";
 const SEGMENT_COLUMNS = "id, session_id, device_id, seq, storage_path, size_bytes, status";
 
@@ -174,14 +181,21 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
   const now = deps?.now ?? (() => new Date());
 
   async function loadSession(id: string): Promise<SessionRow> {
-    const { data, error } = await db.from("device_sessions").select(SESSION_COLUMNS).eq("id", id).maybeSingle();
+    const { data, error } = await db
+      .from("device_sessions")
+      .select(SESSION_COLUMNS)
+      .eq("id", id)
+      .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound("SESSION_NOT_FOUND", "Sesi tidak ditemukan");
     return data as SessionRow;
   }
 
   async function loadDevices(sessionId: string): Promise<DeviceRow[]> {
-    const { data, error } = await db.from("session_devices").select(DEVICE_COLUMNS).eq("session_id", sessionId);
+    const { data, error } = await db
+      .from("session_devices")
+      .select(DEVICE_COLUMNS)
+      .eq("session_id", sessionId);
     if (error) throw error;
     return (data ?? []) as DeviceRow[];
   }
@@ -208,8 +222,8 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
 
   function sessionView(s: SessionRow, devices: DeviceRow[], viewer?: AuthUser): SessionView {
     const isCoach = !!viewer && (viewer.id === s.coach_id || isAdmin(viewer));
-      const parsedCalibration = calibrationSchema.safeParse(s.calibration);
-      const calibration = parsedCalibration.success ? parsedCalibration.data : null;
+    const parsedCalibration = calibrationSchema.safeParse(s.calibration);
+    const calibration = parsedCalibration.success ? parsedCalibration.data : null;
     return {
       id: s.id,
       matchId: s.match_id,
@@ -229,14 +243,19 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
   }
 
   function assertCoach(user: AuthUser, s: SessionRow) {
-    if (s.coach_id !== user.id && !isAdmin(user)) throw forbidden("Hanya Coach sesi ini yang boleh melakukan ini");
+    if (s.coach_id !== user.id && !isAdmin(user))
+      throw forbidden("Hanya Coach sesi ini yang boleh melakukan ini");
   }
 
-  const deviceOf = (user: AuthUser, devices: DeviceRow[]) => devices.find((d) => d.user_id === user.id);
+  const deviceOf = (user: AuthUser, devices: DeviceRow[]) =>
+    devices.find((d) => d.user_id === user.id);
 
   async function publishStatus(sessionId: string) {
     const [s, devices] = await Promise.all([loadSession(sessionId), loadDevices(sessionId)]);
-    ctx.realtime.publish(`devices:${sessionId}`, { type: "session", session: sessionView(s, devices) });
+    await publishRealtime(ctx, `devices:${sessionId}`, {
+      type: "session",
+      session: sessionView(s, devices),
+    });
   }
 
   async function myDevice(user: AuthUser, sessionId: string) {
@@ -300,7 +319,10 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       throw new AppError(503, "SESSION_CODE_EXHAUSTED", "Gagal membuat kode sesi, coba lagi");
     },
 
-    async joinSession(user: AuthUser, input: JoinSessionInput): Promise<{ session: SessionView; device: DeviceView }> {
+    async joinSession(
+      user: AuthUser,
+      input: JoinSessionInput,
+    ): Promise<{ session: SessionView; device: DeviceView }> {
       if (limiter.isBlocked(user.id)) {
         throw new AppError(429, "TOO_MANY_ATTEMPTS", "Terlalu banyak kode salah, coba lagi nanti");
       }
@@ -310,10 +332,15 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       };
       const code = normalizeSessionCode(input.code);
       if (!isValidSessionCode(code)) throw fail();
-      const { data, error } = await db.from("device_sessions").select(SESSION_COLUMNS).eq("pair_code", code).maybeSingle();
+      const { data, error } = await db
+        .from("device_sessions")
+        .select(SESSION_COLUMNS)
+        .eq("pair_code", code)
+        .maybeSingle();
       if (error) throw error;
       const s = data as SessionRow | null;
-      if (!s || s.status === "closed" || new Date(s.expires_at).getTime() <= now().getTime()) throw fail();
+      if (!s || s.status === "closed" || new Date(s.expires_at).getTime() <= now().getTime())
+        throw fail();
       limiter.reset(user.id);
 
       if (input.role === "controller" && s.coach_id !== user.id && !isAdmin(user)) {
@@ -324,7 +351,8 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
         throw new AppError(409, "ALREADY_JOINED", "Akun ini sudah memegang peran lain di sesi ini");
       }
       const holder = devices.find((d) => d.role === input.role);
-      if (holder && holder.user_id !== user.id) throw new AppError(409, "ROLE_TAKEN", "Peran ini sudah dipakai device lain");
+      if (holder && holder.user_id !== user.id)
+        throw new AppError(409, "ROLE_TAKEN", "Peran ini sudah dipakai device lain");
 
       let device = holder;
       if (!device) {
@@ -340,7 +368,8 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
           .select(DEVICE_COLUMNS)
           .single();
         if (insertError) {
-          if (pgCode(insertError) === "23505") throw new AppError(409, "ROLE_TAKEN", "Peran ini sudah dipakai device lain");
+          if (pgCode(insertError) === "23505")
+            throw new AppError(409, "ROLE_TAKEN", "Peran ini sudah dipakai device lain");
           throw insertError;
         }
         device = row as DeviceRow;
@@ -350,11 +379,21 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       return { session: sessionView(s, all, user), device: deviceView(device) };
     },
 
-    async reportCapability(user: AuthUser, sessionId: string, input: CapabilityInput): Promise<DeviceView> {
+    async reportCapability(
+      user: AuthUser,
+      sessionId: string,
+      input: CapabilityInput,
+    ): Promise<DeviceView> {
       const device = await myDevice(user, sessionId);
-      const capability: StoredCapability = { ...input, warnings: capabilityWarnings(device.role, input) };
+      const capability: StoredCapability = {
+        ...input,
+        warnings: capabilityWarnings(device.role, input),
+      };
       const seen = now().toISOString();
-      const { error } = await db.from("session_devices").update({ capability, last_seen_at: seen }).eq("id", device.id);
+      const { error } = await db
+        .from("session_devices")
+        .update({ capability, last_seen_at: seen })
+        .eq("id", device.id);
       if (error) throw error;
       await publishStatus(sessionId);
       return deviceView({ ...device, capability, last_seen_at: seen });
@@ -364,7 +403,10 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
     async heartbeat(user: AuthUser, sessionId: string): Promise<DeviceView> {
       const device = await myDevice(user, sessionId);
       const seen = now().toISOString();
-      const { error } = await db.from("session_devices").update({ last_seen_at: seen }).eq("id", device.id);
+      const { error } = await db
+        .from("session_devices")
+        .update({ last_seen_at: seen })
+        .eq("id", device.id);
       if (error) throw error;
       await publishStatus(sessionId);
       return deviceView({ ...device, last_seen_at: seen });
@@ -375,11 +417,16 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       const devices = await loadDevices(sessionId);
       const coach = s.coach_id === user.id || isAdmin(user);
       const device = deviceOf(user, devices);
-      const camera = device?.role === "camera_home" ? "home" : device?.role === "camera_away" ? "away" : null;
+      const camera =
+        device?.role === "camera_home" ? "home" : device?.role === "camera_away" ? "away" : null;
       if (!coach && !camera) throw forbidden("Hanya Coach sesi atau kamera yang terpasang");
       const input = calibrationSchema.parse(raw);
       if (s.sport && input.sport !== s.sport) {
-        throw new AppError(400, "CALIBRATION_SPORT_MISMATCH", "Cabang kalibrasi berbeda dengan cabang sesi");
+        throw new AppError(
+          400,
+          "CALIBRATION_SPORT_MISMATCH",
+          "Cabang kalibrasi berbeda dengan cabang sesi",
+        );
       }
       let calibration = input;
       if (!coach && camera) {
@@ -390,7 +437,11 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
         if (s.calibration) {
           const previous = calibrationSchema.parse(s.calibration);
           if (previous.sport !== input.sport || previous.layout !== input.layout) {
-            throw new AppError(409, "CALIBRATION_LAYOUT_MISMATCH", "Layout harus sama untuk semua kamera");
+            throw new AppError(
+              409,
+              "CALIBRATION_LAYOUT_MISMATCH",
+              "Layout harus sama untuk semua kamera",
+            );
           }
           calibration = calibrationSchema.parse({
             ...input,
@@ -398,7 +449,10 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
           });
         }
       }
-      const { error } = await db.from("device_sessions").update({ calibration }).eq("id", sessionId);
+      const { error } = await db
+        .from("device_sessions")
+        .update({ calibration })
+        .eq("id", sessionId);
       if (error) throw error;
       await publishStatus(sessionId);
       return sessionView({ ...s, calibration }, devices, user);
@@ -413,7 +467,10 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       }
       const consentAt = s.consent_at ?? now().toISOString();
       if (!s.consent_at) {
-        const { error } = await db.from("device_sessions").update({ consent_at: consentAt }).eq("id", sessionId);
+        const { error } = await db
+          .from("device_sessions")
+          .update({ consent_at: consentAt })
+          .eq("id", sessionId);
         if (error) throw error;
         await publishStatus(sessionId);
       }
@@ -424,10 +481,13 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
     async signSegment(user: AuthUser, sessionId: string, input: SignSegmentInput) {
       const s = await loadSession(sessionId);
       if (s.status === "closed") throw new AppError(409, "SESSION_CLOSED", "Sesi sudah ditutup");
-      if (!s.consent_at) throw new AppError(409, "CONSENT_REQUIRED", "Persetujuan pemain belum dicatat");
+      if (!s.consent_at)
+        throw new AppError(409, "CONSENT_REQUIRED", "Persetujuan pemain belum dicatat");
       const device = deviceOf(user, await loadDevices(sessionId));
-      if (!device || !isCamera(device.role)) throw forbidden("Hanya kamera sesi ini yang boleh mengunggah");
-      if (input.sizeBytes > MAX_SEGMENT_BYTES) throw new AppError(413, "SEGMENT_TOO_LARGE", "Segmen maksimal 50 MB");
+      if (!device || !isCamera(device.role))
+        throw forbidden("Hanya kamera sesi ini yang boleh mengunggah");
+      if (input.sizeBytes > MAX_SEGMENT_BYTES)
+        throw new AppError(413, "SEGMENT_TOO_LARGE", "Segmen maksimal 50 MB");
 
       const path = `${sessionId}/${device.id}/${input.seq}`;
       const { data: existing, error: findError } = await db
@@ -453,24 +513,43 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       } else {
         const { data, error } = await db
           .from("video_segments")
-          .insert({ session_id: sessionId, device_id: device.id, seq: input.seq, storage_path: path, status: "pending_upload", ...fields })
+          .insert({
+            session_id: sessionId,
+            device_id: device.id,
+            seq: input.seq,
+            storage_path: path,
+            status: "pending_upload",
+            ...fields,
+          })
           .select(SEGMENT_COLUMNS)
           .single();
         if (error) throw error;
         segment = data as SegmentRow;
       }
       if (s.status === "open") {
-        const { error } = await db.from("device_sessions").update({ status: "active" }).eq("id", sessionId);
+        const { error } = await db
+          .from("device_sessions")
+          .update({ status: "active" })
+          .eq("id", sessionId);
         if (error) throw error;
       }
       const upload = await storage.createSignedUploadUrl(path);
-      return { segmentId: segment.id, path: upload.path, token: upload.token, signedUrl: upload.signedUrl };
+      return {
+        segmentId: segment.id,
+        path: upload.path,
+        token: upload.token,
+        signedUrl: upload.signedUrl,
+      };
     },
 
     /** Kamera selesai mengunggah. Backend memastikan file ada, lalu segmen masuk antrean. Idempoten. */
     async markUploaded(user: AuthUser, sessionId: string, segmentId: string) {
       const device = await myDevice(user, sessionId);
-      const { data, error } = await db.from("video_segments").select(SEGMENT_COLUMNS).eq("id", segmentId).maybeSingle();
+      const { data, error } = await db
+        .from("video_segments")
+        .select(SEGMENT_COLUMNS)
+        .eq("id", segmentId)
+        .maybeSingle();
       if (error) throw error;
       const segment = data as SegmentRow | null;
       if (!segment || segment.session_id !== sessionId || segment.device_id !== device.id) {
@@ -479,8 +558,10 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       if (segment.status !== "pending_upload") return { segmentId, status: segment.status };
 
       const size = await storage.sizeOf(segment.storage_path);
-      if (size === null) throw new AppError(409, "SEGMENT_NOT_UPLOADED", "File segmen belum ada di Storage");
-      if (size > MAX_SEGMENT_BYTES) throw new AppError(413, "SEGMENT_TOO_LARGE", "Segmen maksimal 50 MB");
+      if (size === null)
+        throw new AppError(409, "SEGMENT_NOT_UPLOADED", "File segmen belum ada di Storage");
+      if (size > MAX_SEGMENT_BYTES)
+        throw new AppError(413, "SEGMENT_TOO_LARGE", "Segmen maksimal 50 MB");
       const { error: updateError } = await db
         .from("video_segments")
         .update({ status: "queued", ...(size > 0 ? { size_bytes: size } : {}) })
@@ -504,7 +585,10 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       const byId = new Map<string, EventResult>();
       for (const r of [...ballResults, ...activityResults]) byId.set(r.eventId, r);
       return {
-        results: events.map((e) => byId.get(e.event_id) ?? { eventId: e.event_id, status: "skipped", reason: "UNKNOWN" }),
+        results: events.map(
+          (e) =>
+            byId.get(e.event_id) ?? { eventId: e.event_id, status: "skipped", reason: "UNKNOWN" },
+        ),
       };
     },
   };

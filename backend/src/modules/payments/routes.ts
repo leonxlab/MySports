@@ -1,9 +1,9 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { AppError } from "../../core/errors";
 import { bookingSchema, checkoutSchema, entriesQuerySchema, feePreviewSchema, feeSettingsSchema, withdrawSchema } from "./schema";
 import { createPaymentsService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const payments = createPaymentsService(app.ctx);
 
   // Webhook butuh byte asli body untuk verifikasi signature. Parser ini hanya berlaku di modul payments.

@@ -1,8 +1,8 @@
-import type { FastifyInstance } from "fastify";
+import type { WorkerApp } from "../../core/worker-app";
 import { correctMatchSchema, generateBracketSchema, regenerateBracketSchema, swapSchema } from "./schema";
 import { createBracketService } from "./service";
 
-export async function routes(app: FastifyInstance) {
+export async function routes(app: WorkerApp) {
   const bracket = createBracketService(app.ctx);
 
   // POST /api/v1/bracket/generate: Buat bracket dari jumlah pemain, lapangan, durasi [coach]

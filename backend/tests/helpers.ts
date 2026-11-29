@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { buildApp } from "../src/app";
 import type { Env } from "../src/config/env";
-import { RealtimeHub } from "../src/core/realtime";
+import { TestRealtimeHub } from "./realtime-hub";
 
 export const testEnv: Env = {
   NODE_ENV: "test",
@@ -24,5 +24,5 @@ export async function testApp() {
   const supabase = createClient(testEnv.SUPABASE_URL, testEnv.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false },
   });
-  return buildApp({ env: testEnv, supabase, realtime: new RealtimeHub() });
+  return buildApp({ env: testEnv, supabase, realtime: new TestRealtimeHub() });
 }

@@ -1,4 +1,4 @@
-import type { AppContext } from "../../core/context";
+import { publishRealtime, type AppContext } from "../../core/context";
 import { AppError, forbidden, notFound } from "../../core/errors";
 import type { AuthUser } from "../../core/roles";
 import { createAccountsApi, type AccountsApi } from "../accounts";
@@ -119,7 +119,11 @@ export interface SuggestedEvent {
 export type IngestResult =
   | { eventId: string; status: "stored"; scoreEventId: string }
   | { eventId: string; status: "duplicate" }
-  | { eventId: string; status: "skipped"; reason: "NO_MATCH" | "NOT_SCORING" | "KIND_NOT_ALLOWED" | "MATCH_NOT_FOUND" };
+  | {
+      eventId: string;
+      status: "skipped";
+      reason: "NO_MATCH" | "NOT_SCORING" | "KIND_NOT_ALLOWED" | "MATCH_NOT_FOUND";
+    };
 
 export interface Dependencies {
   match: Pick<MatchApi, "getMatchSettings">;
@@ -137,8 +141,14 @@ interface Tally {
 }
 
 const isAdmin = (user: AuthUser) => user.roles.includes("admin");
-const emptyTally = (): Tally => ({ points: 0, shots: { one: 0, two: 0, three: 0 }, actions: {}, fouls: 0 });
-const shotKey = (points: number): keyof Shots => (points === 1 ? "one" : points === 2 ? "two" : "three");
+const emptyTally = (): Tally => ({
+  points: 0,
+  shots: { one: 0, two: 0, three: 0 },
+  actions: {},
+  fouls: 0,
+});
+const shotKey = (points: number): keyof Shots =>
+  points === 1 ? "one" : points === 2 ? "two" : "three";
 
 function addEventToTally(t: Tally, row: EventRow) {
   t.points += row.points;
@@ -172,7 +182,8 @@ function toScoreEvent(kind: ScoreEventKind, team: Team, points: number): ScoreEv
 }
 
 function rowToScoreEvent(row: EventRow): ScoreEvent {
-  if (!row.team) throw new AppError(500, "SCORE_EVENT_WITHOUT_TEAM", "Kejadian terhitung tanpa tim");
+  if (!row.team)
+    throw new AppError(500, "SCORE_EVENT_WITHOUT_TEAM", "Kejadian terhitung tanpa tim");
   return toScoreEvent(row.detail?.kind ?? "point", row.team, row.points);
 }
 
@@ -189,13 +200,17 @@ function ruleError(e: unknown): never {
  * Untuk `ball_landed`: jatuh di DALAM sisi S = poin untuk lawan S; jatuh di LUAR dekat sisi S = poin untuk S.
  * Tanpa sisi atau warna, tim dibiarkan kosong dan Coach memilih saat konfirmasi.
  */
-export function teamFromSuggestion(event: SuggestedEvent, rules: Record<string, unknown> | undefined): Team | null {
+export function teamFromSuggestion(
+  event: SuggestedEvent,
+  rules: Record<string, unknown> | undefined,
+): Team | null {
   if (event.type === "ball_landed") {
     const side = event.payload.side;
     if (side !== "home" && side !== "away") return null;
     return event.payload.in_bounds === true ? otherTeam(side) : side;
   }
-  const color = typeof event.payload.team_color === "string" ? event.payload.team_color.toLowerCase() : null;
+  const color =
+    typeof event.payload.team_color === "string" ? event.payload.team_color.toLowerCase() : null;
   const colors = rules?.teamColors as Partial<Record<Team, string>> | undefined;
   if (!color || !colors) return null;
   if (colors.home?.toLowerCase() === color) return "home";
@@ -238,7 +253,10 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
   }
 
   async function loadEvents(matchId: string): Promise<EventRow[]> {
-    const { data, error } = await db.from("score_events").select(EVENT_COLUMNS).eq("match_id", matchId);
+    const { data, error } = await db
+      .from("score_events")
+      .select(EVENT_COLUMNS)
+      .eq("match_id", matchId);
     if (error) throw error;
     // Urutan stabil menurut waktu masuk; baris dengan waktu sama mempertahankan urutan asal.
     return ((data ?? []) as EventRow[]).sort((a, b) =>
@@ -247,7 +265,11 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
   }
 
   async function loadEvent(eventId: string): Promise<EventRow> {
-    const { data, error } = await db.from("score_events").select(EVENT_COLUMNS).eq("id", eventId).maybeSingle();
+    const { data, error } = await db
+      .from("score_events")
+      .select(EVENT_COLUMNS)
+      .eq("id", eventId)
+      .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound("SCORE_EVENT_NOT_FOUND", "Kejadian skor tidak ditemukan");
     return data as EventRow;
@@ -293,7 +315,11 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
     }
   }
 
-  async function assertScorerInTeam(summary: MatchSummary, team: Team, scorerId: string | null | undefined) {
+  async function assertScorerInTeam(
+    summary: MatchSummary,
+    team: Team,
+    scorerId: string | null | undefined,
+  ) {
     if (!scorerId || !summary.bracketMatchId) return;
     // Daftar pemain per sisi diambil dari jadwal bracket (proposal: Aturan per cabang, basket).
     const bm = await bracket.getBracketMatch(summary.bracketMatchId);
@@ -309,7 +335,7 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
 
   async function broadcast(matchId: string): Promise<Scoreboard> {
     const board = await getScoreboard(matchId);
-    ctx.realtime.publish(`match:${matchId}`, { type: "score", scoreboard: board });
+    await publishRealtime(ctx, `match:${matchId}`, { type: "score", scoreboard: board });
     return board;
   }
 
@@ -326,7 +352,10 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
       if (COUNTED.includes(row.status) && row.scorer_id) addEventToTally(tally(row.scorer_id), row);
     }
 
-    const { data: fouls, error: foulError } = await db.from("fouls").select("player_id").eq("match_id", matchId);
+    const { data: fouls, error: foulError } = await db
+      .from("fouls")
+      .select("player_id")
+      .eq("match_id", matchId);
     if (foulError) throw foulError;
     for (const f of (fouls ?? []) as { player_id: string }[]) tally(f.player_id).fouls += 1;
 
@@ -336,7 +365,11 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
       .eq("match_id", matchId);
     if (error) throw error;
     const overridden = new Set<string>();
-    for (const o of (overrides ?? []) as { user_id: string; points: number; stats: Record<string, number> | null }[]) {
+    for (const o of (overrides ?? []) as {
+      user_id: string;
+      points: number;
+      stats: Record<string, number> | null;
+    }[]) {
       const t = tally(o.user_id);
       t.points = o.points;
       t.actions = { ...t.actions, ...(o.stats ?? {}) };
@@ -344,7 +377,9 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
     }
 
     const ids = [...tallies.keys()];
-    const names = new Map((await accounts.getProfileSummaries(ids)).map((p) => [p.id, p.display_name]));
+    const names = new Map(
+      (await accounts.getProfileSummaries(ids)).map((p) => [p.id, p.display_name]),
+    );
     return {
       matchId,
       sport: summary.sport as ScoringSport,
@@ -366,13 +401,20 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
 
     getMatchStats,
 
-    async addScoreEvent(user: AuthUser, matchId: string, input: AddEventInput): Promise<Scoreboard> {
+    async addScoreEvent(
+      user: AuthUser,
+      matchId: string,
+      input: AddEventInput,
+    ): Promise<Scoreboard> {
       const summary = await match.getMatchSettings(matchId);
       assertCoach(user, summary);
       const points = input.kind === "basket_made" ? input.points! : 1;
       const event = toScoreEvent(input.kind, input.team, points);
       const rows = await loadEvents(matchId);
-      validate(summary, [...rows.filter((r) => COUNTED.includes(r.status)).map(rowToScoreEvent), event]);
+      validate(summary, [
+        ...rows.filter((r) => COUNTED.includes(r.status)).map(rowToScoreEvent),
+        event,
+      ]);
       await assertScorerInTeam(summary, input.team, input.scorerId);
 
       const { error } = await db.from("score_events").insert({
@@ -391,11 +433,16 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
     },
 
     /** Konfirmasi atau koreksi kejadian. Usulan basket dari AI wajib dipilih poinnya (2 atau 3). */
-    async reviewScoreEvent(user: AuthUser, eventId: string, input: ReviewEventInput): Promise<Scoreboard> {
+    async reviewScoreEvent(
+      user: AuthUser,
+      eventId: string,
+      input: ReviewEventInput,
+    ): Promise<Scoreboard> {
       const row = await loadEvent(eventId);
       const summary = await match.getMatchSettings(row.match_id);
       assertCoach(user, summary);
-      if (row.status === "voided") throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
+      if (row.status === "voided")
+        throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
       if (input.action === "confirm" && row.status !== "suggested") {
         throw new AppError(409, "EVENT_NOT_SUGGESTED", "Hanya usulan AI yang bisa dikonfirmasi");
       }
@@ -436,14 +483,23 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
       const row = await loadEvent(eventId);
       const summary = await match.getMatchSettings(row.match_id);
       assertCoach(user, summary);
-      if (row.status === "voided") throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
-      const { error } = await db.from("score_events").update({ status: "voided", confirmed_by: user.id }).eq("id", row.id);
+      if (row.status === "voided")
+        throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
+      const { error } = await db
+        .from("score_events")
+        .update({ status: "voided", confirmed_by: user.id })
+        .eq("id", row.id);
       if (error) throw error;
       return broadcast(row.match_id);
     },
 
     /** Isi atau koreksi poin peserta secara langsung (bila AI tidak menangkap). Menimpa jumlah dari kejadian. */
-    async setPlayerPoints(user: AuthUser, matchId: string, playerId: string, input: PlayerPointsInput): Promise<MatchStats> {
+    async setPlayerPoints(
+      user: AuthUser,
+      matchId: string,
+      playerId: string,
+      input: PlayerPointsInput,
+    ): Promise<MatchStats> {
       const summary = await match.getMatchSettings(matchId);
       assertCoach(user, summary);
       const { error } = await db
@@ -454,7 +510,7 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
         );
       if (error) throw error;
       const stats = await getMatchStats(matchId);
-      ctx.realtime.publish(`match:${matchId}`, { type: "stats", stats });
+      await publishRealtime(ctx, `match:${matchId}`, { type: "stats", stats });
       return stats;
     },
 
@@ -467,8 +523,14 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
         .select("id, match_id, player_id, kind, created_at")
         .single();
       if (error) throw error;
-      const foul = data as { id: string; match_id: string; player_id: string; kind: string | null; created_at: string };
-      ctx.realtime.publish(`match:${matchId}`, { type: "foul", foul });
+      const foul = data as {
+        id: string;
+        match_id: string;
+        player_id: string;
+        kind: string | null;
+        created_at: string;
+      };
+      await publishRealtime(ctx, `match:${matchId}`, { type: "foul", foul });
       return foul;
     },
 
@@ -480,7 +542,10 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
         .eq("scorer_id", userId)
         .in("status", COUNTED);
       if (error) throw error;
-      const { data: fouls, error: foulError } = await db.from("fouls").select("match_id").eq("player_id", userId);
+      const { data: fouls, error: foulError } = await db
+        .from("fouls")
+        .select("match_id")
+        .eq("player_id", userId);
       if (foulError) throw foulError;
       const { data: overrides, error: ovError } = await db
         .from("player_match_stats")
@@ -490,7 +555,11 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
 
       const rows = (events ?? []) as EventRow[];
       const foulRows = (fouls ?? []) as { match_id: string }[];
-      const ovRows = (overrides ?? []) as { match_id: string; points: number; stats: Record<string, number> | null }[];
+      const ovRows = (overrides ?? []) as {
+        match_id: string;
+        points: number;
+        stats: Record<string, number> | null;
+      }[];
 
       const perMatch = new Map<string, Tally>();
       const tally = (id: string) => {
@@ -507,9 +576,14 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
       if (perMatch.size === 0) return [];
 
       // Baca read-only tabel matches (milik modul match) untuk cabang tiap match.
-      const { data: matches, error: mError } = await db.from("matches").select("id, sport").in("id", [...perMatch.keys()]);
+      const { data: matches, error: mError } = await db
+        .from("matches")
+        .select("id, sport")
+        .in("id", [...perMatch.keys()]);
       if (mError) throw mError;
-      const sportOf = new Map(((matches ?? []) as { id: string; sport: ScoringSport }[]).map((m) => [m.id, m.sport]));
+      const sportOf = new Map(
+        ((matches ?? []) as { id: string; sport: ScoringSport }[]).map((m) => [m.id, m.sport]),
+      );
 
       const bySport = new Map<ScoringSport, UserSportStats>();
       for (const [matchId, t] of perMatch) {
@@ -519,7 +593,11 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
         acc.matches += 1;
         acc.points += t.points;
         acc.fouls += t.fouls;
-        acc.shots = { one: acc.shots.one + t.shots.one, two: acc.shots.two + t.shots.two, three: acc.shots.three + t.shots.three };
+        acc.shots = {
+          one: acc.shots.one + t.shots.one,
+          two: acc.shots.two + t.shots.two,
+          three: acc.shots.three + t.shots.three,
+        };
         for (const [k, v] of Object.entries(t.actions)) acc.actions[k] = (acc.actions[k] ?? 0) + v;
         bySport.set(sport, acc);
       }
@@ -587,7 +665,12 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
             detail: {
               kind,
               ...(kind === "basket_made" ? { points_unconfirmed: true } : {}),
-              ai: { type: ev.type, confidence: ev.confidence, camera: ev.camera, payload: ev.payload },
+              ai: {
+                type: ev.type,
+                confidence: ev.confidence,
+                camera: ev.camera,
+                payload: ev.payload,
+              },
             },
           })
           .select("id")
@@ -600,13 +683,20 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
           }
           throw error;
         }
-        results.push({ eventId: ev.event_id, status: "stored", scoreEventId: (data as { id: string }).id });
+        results.push({
+          eventId: ev.event_id,
+          status: "stored",
+          scoreEventId: (data as { id: string }).id,
+        });
         touched.add(ev.match_id);
       }
 
       for (const matchId of touched) {
         const board = await getScoreboard(matchId);
-        ctx.realtime.publish(`match:${matchId}`, { type: "suggestions", suggestions: board.suggestions });
+        await publishRealtime(ctx, `match:${matchId}`, {
+          type: "suggestions",
+          suggestions: board.suggestions,
+        });
       }
       return results;
     },
