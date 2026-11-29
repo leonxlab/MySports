@@ -74,9 +74,9 @@ Prompt pembuka: [`prompts/Eugene/00-kickoff.md`](prompts/Eugene/00-kickoff.md)
 | Modul         | Isi                                                                  | Layer              | Fase | Bobot | Effort AI | Bergantung pada | Prompt                                    | Status      |
 | ------------- | -------------------------------------------------------------------- | ------------------ | ---- | ----- | --------- | --------------- | ----------------------------------------- | ----------- |
 | level         | Level dan jam main                                                   | backend + frontend | 3    | 2     | Medium    | devices         | [prompt](prompts/Eugene/level.md)         | belum mulai |
-| badminton     | Kok jatuh di dalam atau di luar garis                                | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/badminton.md)     | belum mulai |
+| badminton     | Kok jatuh di dalam atau di luar garis                                | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/badminton.md)     | jalan (detektor gerak + test sintetis; belum diuji klip nyata, belum ada badminton.pt) |
 | tennis        | Bola mendarat di dalam atau di luar garis (usulan, belum diputuskan) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/tennis.md)        | belum mulai |
-| padel         | Bola mendarat di dalam atau di luar garis (usulan, belum diputuskan) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/padel.md)         | belum mulai |
+| padel         | Bola mendarat di dalam atau di luar garis (usulan, belum diputuskan) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/padel.md)         | jalan (detektor + test sintetis; belum diuji klip nyata) |
 | play_activity | Menit main nyata (orang + bola) untuk Level                          | yolo-service       | 3    | 2     | High      | -               | [prompt](prompts/Eugene/play-activity.md) | belum mulai |
 
 ## Urutan kerja dan gate

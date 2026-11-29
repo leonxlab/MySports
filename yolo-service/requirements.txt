@@ -6,6 +6,6 @@ pydantic>=2.8
 pydantic-settings>=2.4
 httpx>=0.27
 supabase>=2.7
-ultralytics>=8.3
+ultralytics>=8.4  # YOLO26 (head end-to-end) untuk detektor padel
 opencv-python-headless>=4.10
 numpy>=1.26
