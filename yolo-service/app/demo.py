@@ -53,11 +53,30 @@ def rim_model_path() -> Path:
 
 
 def device() -> str:
-    if settings.device != "auto":
-        return settings.device
+    """cuda:0 bila GPU NVIDIA terdeteksi (DEVICE=auto), atau sesuai DEVICE di .env (cuda / cpu)."""
     import torch
 
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    if settings.device == "cpu":
+        return "cpu"
+    if torch.cuda.is_available():
+        return "cuda:0"
+    if settings.device == "cuda":
+        raise HTTPException(503, "DEVICE=cuda tapi PyTorch tidak melihat GPU NVIDIA (cek driver dan torch+cu)")
+    return "cpu"
+
+
+def gpu_info() -> dict:
+    import torch
+
+    if not torch.cuda.is_available():
+        return {"gpu": None}
+    free, total = torch.cuda.mem_get_info(0)
+    return {
+        "gpu": torch.cuda.get_device_name(0),
+        "cuda": torch.version.cuda,
+        "vramUsedMB": round((total - free) / 2**20),
+        "vramTotalMB": round(total / 2**20),
+    }
 
 
 @lru_cache(maxsize=2)
@@ -86,8 +105,9 @@ def detect_image(data: bytes, conf: float, rim_count: int = 0) -> dict:
         model = load_model(str(path))
         dev = device()
         started = time.perf_counter()
-        # imgsz 1280: bola jauh dari kamera hanya beberapa piksel, di 640 sering hilang
-        result = model.predict(image, conf=conf, imgsz=1280, device=dev, verbose=False)[0]
+        # imgsz 1280: bola jauh dari kamera hanya beberapa piksel, di 640 sering hilang.
+        # half=True: FP16 di GPU NVIDIA (lebih cepat, hemat VRAM); diabaikan di CPU.
+        result = model.predict(image, conf=conf, imgsz=1280, device=dev, half=dev != "cpu", verbose=False)[0]
         elapsed_ms = (time.perf_counter() - started) * 1000
 
     detections = [
@@ -110,6 +130,18 @@ def detect_image(data: bytes, conf: float, rim_count: int = 0) -> dict:
     return out
 
 
+@app.on_event("startup")
+def warm_up():
+    """Muat model ke GPU dan jalankan satu prediksi kosong, supaya permintaan pertama tidak lambat."""
+    path = model_path()
+    if not path.is_file():
+        return
+    dev = device()
+    with _lock:
+        load_model(str(path)).predict(Image.new("RGB", (640, 360)), imgsz=1280, device=dev, half=dev != "cpu", verbose=False)
+    print(f"[demo] model {path.name} siap di {dev} {gpu_info().get('gpu') or ''}".strip(), flush=True)
+
+
 @app.get("/")
 def page():
     return FileResponse(PAGE, media_type="text/html")
@@ -122,6 +154,7 @@ def status():
         "model": path.name,
         "modelReady": path.is_file(),
         "rimModel": rim_model_path().name if rim_model_path().is_file() else None,
+        **gpu_info(),
         "device": device(),
     }
 
