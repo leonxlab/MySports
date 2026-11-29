@@ -1,6 +1,7 @@
 # Branding: Peluit
 
 Tempat aset visual aplikasi Peluit. Logo dan banner **menyusul** — struktur dan tempatnya sudah disiapkan sekarang.
+Label atribusi pembuat: **Peluit oleh sumpah easy banget**.
 
 ## Frontend (web)
 

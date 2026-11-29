@@ -1,0 +1,393 @@
+.page {
+  --auth-accent: #38aef0;
+  --auth-panel: #102b3b;
+  --auth-surface: #0c1016;
+  --auth-text: #f3f5f7;
+  --auth-muted: #9aa8b7;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--auth-surface);
+  color: var(--auth-text);
+  color-scheme: dark;
+}
+
+.brandPanel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(32px, 5vw, 72px);
+  background: var(--auth-panel);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  color: var(--auth-accent);
+}
+
+.brandMark {
+  display: grid;
+  flex: 0 0 48px;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px dashed #168ed3;
+  border-radius: 12px;
+  color: var(--auth-accent);
+  font-size: 20px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.brandWord {
+  font-size: clamp(32px, 4vw, 42px);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.tagline {
+  max-width: 380px;
+  margin: 20px 0 19px;
+  color: #f1f5f9;
+  font-size: clamp(16px, 1.8vw, 18px);
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.featureList {
+  display: grid;
+  gap: 11px;
+  max-width: 390px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.featureIcon {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #081822;
+  color: var(--auth-accent);
+}
+
+.featureIcon svg {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.featureCopy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.featureCopy strong {
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.featureCopy small {
+  color: #9badbd;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.formPanel {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 48px;
+  background: var(--auth-surface);
+}
+
+.formCard {
+  width: min(100%, 400px);
+}
+
+.mobileBrand {
+  display: none;
+}
+
+.title {
+  margin: 0 0 5px;
+  color: var(--auth-text);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.description {
+  margin: 0 0 18px;
+  color: var(--auth-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.formStack {
+  display: grid;
+  gap: 12px;
+}
+
+.label {
+  color: #e6eaf0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.fieldInput {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid #333b46;
+  border-radius: 12px;
+  background: #10151c;
+  color: var(--auth-text);
+}
+
+.formCard input.fieldInput:not([type="checkbox"]):not([type="radio"]) {
+  border: 1px solid #333b46;
+  border-radius: 12px;
+  background: #10151c;
+  color: var(--auth-text);
+  padding: 0 13px;
+}
+
+.formCard input.fieldInput:focus {
+  border-color: #287bd3;
+}
+
+.fieldInput::placeholder {
+  color: #737f8d;
+}
+
+.codeInput {
+  min-height: 46px;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: 0.52em;
+  text-align: center;
+}
+
+.primaryButton,
+.googleButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #29313b;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--auth-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.googleButton:hover:not(:disabled),
+.secondaryButton:hover {
+  border-color: #4a5868;
+  background: #151a22;
+}
+
+.primaryButton {
+  border-color: #287bd3;
+  background: #287bd3;
+  color: #fff;
+}
+
+.primaryButton:hover:not(:disabled) {
+  border-color: #378ee9;
+  background: #378ee9;
+}
+
+.primaryButton:active:not(:disabled),
+.googleButton:active:not(:disabled),
+.secondaryButton:active {
+  transform: translateY(1px);
+}
+
+.googleIcon {
+  flex: 0 0 18px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  color: #8d98a7;
+  font-size: 11px;
+}
+
+.divider::before,
+.divider::after {
+  flex: 1;
+  height: 1px;
+  background: #29313b;
+  content: "";
+}
+
+.secondaryButton {
+  margin-top: 0;
+}
+
+.secondaryAction {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #50b8f5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: none;
+}
+
+.secondaryAction:hover {
+  color: #8bd1fa;
+  text-decoration: underline;
+}
+
+.formFooter {
+  margin: 22px 0 0;
+  color: var(--auth-muted);
+  font-size: 12px;
+}
+
+.statusMessage,
+.errorMessage {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.statusMessage {
+  color: #7ee0aa;
+}
+
+.errorMessage {
+  color: #ff9a9a;
+}
+
+@media (max-width: 760px) {
+  .page {
+    display: block;
+    padding: 16px;
+  }
+
+  .brandPanel {
+    display: none;
+  }
+
+  .formPanel {
+    display: block;
+    width: min(100%, 430px);
+    margin: 0 auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #3a3c40;
+    border-radius: 23px;
+    background: #191a1b;
+    box-shadow: 0 18px 55px rgb(0 0 0 / 24%);
+  }
+
+  .mobileBrand {
+    display: block;
+    padding: 20px 18px 18px;
+    background: #062546;
+  }
+
+  .compactBrand {
+    padding: 14px 18px;
+  }
+
+  .mobileBrand .brandMark {
+    flex-basis: 30px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  .mobileBrand .brandWord {
+    font-size: 23px;
+  }
+
+  .mobileTagline {
+    margin: 10px 0 0;
+    color: #ecf4fc;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+
+  .formCard {
+    width: 100%;
+    padding: 20px 18px 24px;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .description {
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 360px) {
+  .page {
+    padding: 12px;
+  }
+
+  .mobileBrand,
+  .compactBrand {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+
+  .formCard {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryButton,
+  .googleButton,
+  .secondaryButton {
+    transition: none;
+  }
+}

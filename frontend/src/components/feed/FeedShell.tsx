@@ -182,7 +182,7 @@ export function FeedShell({
             <Link href="/privacy">Privasi</Link>
             <Link href="/terms">Syarat</Link>
           </nav>
-          <span>Peluit oleh LeonXLab</span>
+          <span>Peluit oleh sumpah easy banget</span>
         </footer>
       </section>
 

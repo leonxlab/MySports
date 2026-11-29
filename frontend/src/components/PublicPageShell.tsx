@@ -26,7 +26,7 @@ export function PublicPageShell({ children }: { children: ReactNode }) {
       </header>
       {children}
       <footer className={styles.footer}>
-        <span>Peluit oleh LeonXLab</span>
+        <span>Peluit oleh sumpah easy banget</span>
         <nav aria-label="Kontak">
           <a href="mailto:support@leonxlab.com">support@leonxlab.com</a>
           <a href="mailto:company@leonxlab.com">company@leonxlab.com</a>

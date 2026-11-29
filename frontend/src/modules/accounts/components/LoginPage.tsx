@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { isLocalDemoMode } from "@/lib/demo-mode";
+import { AuthShell } from "./AuthShell";
+import styles from "./AuthShell.module.css";
 
 export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
   const [isLoading, setIsLoading] = useState(false);
@@ -89,57 +91,27 @@ export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
   }
 
   return (
-    <main
-      style={{
-        alignItems: "center",
-        background: "#f8fafc",
-        display: "flex",
-        justifyContent: "center",
-        minHeight: "100vh",
-        padding: 24,
-      }}
-    >
-      <section
-        aria-labelledby="login-title"
-        style={{
-          background: "#fff",
-          border: "1px solid #e2e8f0",
-          borderRadius: 16,
-          boxShadow: "0 12px 32px rgb(15 23 42 / 8%)",
-          maxWidth: 420,
-          padding: 32,
-          textAlign: "center",
-          width: "100%",
-        }}
-      >
-        <h1 id="login-title" style={{ color: "#0f172a", margin: "0 0 8px" }}>
+    <AuthShell>
+      <div>
+        <h1 className={styles.title} id="login-title">
           {mode === "signup" ? "Daftar ke Peluit" : "Masuk ke Peluit"}
         </h1>
-        <p style={{ color: "#475569", margin: "0 0 24px" }}>
+        <p className={styles.description}>
           Gunakan akun Google {mode === "signup" ? "untuk membuat akun atau" : "untuk"} melanjutkan.
         </p>
         <button
+          className={styles.googleButton}
           disabled={isLoading}
           onClick={handleGoogleLogin}
-          style={{
-            alignItems: "center",
-            background: "#fff",
-            border: "1px solid #cbd5e1",
-            borderRadius: 8,
-            color: "#0f172a",
-            cursor: isLoading ? "wait" : "pointer",
-            display: "flex",
-            font: "inherit",
-            fontWeight: 600,
-            gap: 12,
-            justifyContent: "center",
-            minHeight: 48,
-            opacity: isLoading ? 0.7 : 1,
-            width: "100%",
-          }}
           type="button"
         >
-          <svg aria-hidden="true" height="20" viewBox="0 0 48 48" width="20">
+          <svg
+            aria-hidden="true"
+            className={styles.googleIcon}
+            height="18"
+            viewBox="0 0 48 48"
+            width="18"
+          >
             <path
               d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"
               fill="#4285F4"
@@ -163,35 +135,21 @@ export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
               ? "Daftar dengan Google"
               : "Lanjutkan dengan Google"}
         </button>
-        <p style={{ color: "#94a3b8", margin: "12px 0 0" }}>atau</p>
-        <a
+        <div className={styles.divider}>
+          <span>atau</span>
+        </div>
+        <Link
+          className={styles.secondaryButton}
           href={mode === "signup" ? "/register/email" : "/login/email"}
-          style={{
-            alignItems: "center",
-            background: "#fff",
-            border: "1px solid #cbd5e1",
-            borderRadius: 8,
-            color: "#0f172a",
-            cursor: "pointer",
-            display: "flex",
-            font: "inherit",
-            fontWeight: 600,
-            gap: 12,
-            justifyContent: "center",
-            minHeight: 48,
-            marginTop: 12,
-            textDecoration: "none",
-            width: "100%",
-          }}
         >
           {mode === "signup" ? "Daftar dengan kode email" : "Masuk dengan kode email"}
-        </a>
+        </Link>
         {errorMessage ? (
-          <p aria-live="polite" role="alert" style={{ color: "#b91c1c", margin: "16px 0 0" }}>
+          <p aria-live="polite" className={styles.errorMessage} role="alert">
             Login gagal: {errorMessage}
           </p>
         ) : null}
-      </section>
-    </main>
+      </div>
+    </AuthShell>
   );
 }

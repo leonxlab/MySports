@@ -4,7 +4,7 @@ import styles from "@/components/PublicPageShell.module.css";
 
 export const metadata: Metadata = {
   title: "Kontak | Peluit",
-  description: "Hubungi dukungan Peluit atau LeonXLab.",
+  description: "Hubungi dukungan Peluit dan tim sumpah easy banget.",
 };
 
 export default function ContactPage() {
