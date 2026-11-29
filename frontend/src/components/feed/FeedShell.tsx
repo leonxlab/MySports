@@ -175,6 +175,15 @@ export function FeedShell({
       <section className={styles.center}>
         {header ? <div className={styles.stickyHeader}>{header}</div> : null}
         {children}
+        <footer className={styles.legalFooter}>
+          <nav aria-label="Informasi dan bantuan">
+            <Link href="/help">Petunjuk</Link>
+            <Link href="/contact">Kontak</Link>
+            <Link href="/privacy">Privasi</Link>
+            <Link href="/terms">Syarat</Link>
+          </nav>
+          <span>Peluit oleh LeonXLab</span>
+        </footer>
       </section>
 
       <aside aria-label="Panel samping" className={styles.rightPanel}>
