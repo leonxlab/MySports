@@ -1,6 +1,6 @@
 # frontend
 
-Web Peluit. Next.js (App Router) + TypeScript, deploy ke Vercel.
+Web Peluit. Next.js (App Router) + TypeScript, build/deploy Cloudflare Workers menggunakan OpenNext.
 
 ```bash
 cp .env.example .env.local
@@ -8,7 +8,12 @@ npm install
 npm run dev        # :3000
 npm run typecheck
 npm run build
+npm run preview:cloudflare
 ```
+
+Untuk deploy, pasang dependency lalu jalankan `npx wrangler login` dan `npm run deploy:cloudflare`. Variabel `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` harus tersedia ketika build dijalankan. Nilai `NEXT_PUBLIC_*` masuk ke bundle browser; jangan pernah menaruh service-role key atau secret di sana.
+
+Worker frontend memakai konfigurasi `wrangler.jsonc`. API backend masih berjalan terpisah di Fastify/Heroku sampai migrasi backend ke Hono selesai.
 
 ## Struktur
 

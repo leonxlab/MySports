@@ -23,8 +23,8 @@ Detail produk: [`docs/proposal.md`](docs/proposal.md).
 
 | Folder | Isi | Jalan di |
 | --- | --- | --- |
-| [`backend/`](backend) | API REST + WebSocket (Fastify, TypeScript) | Heroku |
-| [`frontend/`](frontend) | Web (Next.js, TypeScript) | Vercel |
+| [`backend/`](backend) | API REST + WebSocket (Fastify, TypeScript; Cloudflare migration pending) | Heroku |
+| [`frontend/`](frontend) | Web (Next.js + OpenNext, TypeScript) | Cloudflare Workers |
 | [`yolo-service/`](yolo-service) | Deteksi video (Python, FastAPI, YOLO) | GPU sewa; diuji di laptop RTX |
 | [`supabase/`](supabase) | Migrasi SQL, seed | Supabase |
 | [`contracts/`](contracts) | Kontrak event YOLO → backend | - |
@@ -32,6 +32,8 @@ Detail produk: [`docs/proposal.md`](docs/proposal.md).
 | [`prompts/`](prompts) | Prompt AI per modul dan per orang | - |
 
 Setiap fitur adalah **modul** dengan nama yang sama di backend, frontend, dan (bila perlu) yolo-service. Daftar modul, pemilik, dan status ada di [`MODULES.md`](MODULES.md).
+
+> Migrasi Cloudflare masih parsial: frontend sudah memiliki target OpenNext, tetapi API masih Fastify di Heroku. Hono, Durable Objects, dan penyatuan API/frontend dalam satu Worker belum diterapkan.
 
 ## Mulai
 

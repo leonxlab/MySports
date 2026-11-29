@@ -3,8 +3,8 @@
 | Layanan | Tempat | Folder |
 | --- | --- | --- |
 | Database, auth, storage | Supabase | `supabase/` |
-| Backend API | Heroku | `backend/` |
-| Frontend web | Vercel | `frontend/` |
+| Backend API (belum dimigrasi) | Heroku/Fastify | `backend/` |
+| Frontend web | Cloudflare Workers/OpenNext | `frontend/` |
 | yolo-service | GPU hosting sewa (belum dipilih) | `yolo-service/` |
 
 ## Supabase
@@ -14,7 +14,22 @@
 3. Cek bucket `media`, `segments`, `models` sudah ada (dibuat oleh migrasi pertama).
 4. Paket gratis membatasi file 50 MB. Itu cukup untuk uji, tapi pilih paket sebelum peluncuran.
 
-## Heroku (backend dari subfolder)
+## Cloudflare Workers (frontend OpenNext)
+
+Frontend Next.js menggunakan adapter OpenNext. Dari folder `frontend/`:
+
+```bash
+npm install
+npx wrangler login
+npm run preview:cloudflare
+npm run deploy:cloudflare
+```
+
+Sediakan `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` pada environment build. Nilai `NEXT_PUBLIC_*` bersifat publik dan akan masuk ke bundle browser; jangan masukkan `SUPABASE_SERVICE_ROLE_KEY` atau kredensial provider. Local Worker env dapat dimulai dari `frontend/.dev.vars.example` (salin ke `.dev.vars`, file lokal tersebut diabaikan Git).
+
+**Batasan saat ini:** ini hanya memindahkan frontend. API masih Fastify/Heroku, sehingga frontend dan API belum satu Worker/domain. Jangan matikan deployment API Heroku sampai port Hono dan tes kompatibilitasnya selesai.
+
+## Heroku (backend Fastify saat ini)
 
 Heroku men-deploy akar repo, sedangkan API ada di `backend/`. Cara paling ringkas: buildpack subdir.
 
@@ -36,17 +51,11 @@ Catatan:
 - WebSocket jalan di dyno web biasa. Dengan lebih dari satu dyno, `RealtimeHub` perlu diganti (Supabase Realtime atau Redis).
 - Kredit Heroku mahasiswa berakhir setelah 24 bulan. Siapkan anggaran sebelum itu.
 
-## Vercel (frontend)
-
-1. Import repo di Vercel. **Root Directory = `frontend`**.
-2. Environment variables: `NEXT_PUBLIC_API_URL` (URL Heroku), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Setiap PR mendapat preview URL. Tambahkan domain preview ke `CORS_ORIGINS` backend bila perlu menguji dari preview.
-
 ## GPU hosting (yolo-service)
 
 Penyedia dan jadwal nyala-matinya belum diputuskan (pertanyaan terbuka #3). Langkah di bawah berlaku untuk penyedia mana pun yang memberi mesin Linux dengan GPU NVIDIA dan Docker.
 
-yolo-service berjalan di **host terpisah** dari app utama (backend Heroku + frontend Vercel). Titik temu dan variabel yang harus cocok dirangkum di [`docs/environment.md`](environment.md) bagian "Integrasi antar host".
+yolo-service berjalan di **host terpisah** dari app utama (frontend Cloudflare Workers + backend Fastify/Heroku). Titik temu dan variabel yang harus cocok dirangkum di [`docs/environment.md`](environment.md) bagian "Integrasi antar host".
 
 1. Ukur dulu di laptop RTX: catat FPS, memori GPU, dan detik proses per menit video di `docs/benchmarks.md`. Pilih paket GPU dari angka itu.
 2. Di mesin sewa: pasang Docker dan NVIDIA Container Toolkit.
@@ -71,10 +80,11 @@ Tag dibuat setelah versi itu lolos uji di laptop RTX.
 
 ## Checklist sebelum go-live
 
-- [ ] `CORS_ORIGINS` berisi domain produksi Vercel (dipisah koma, tanpa spasi).
+- [ ] `CORS_ORIGINS` berisi origin frontend Cloudflare produksi (dipisah koma, tanpa spasi).
 - [ ] `YOLO_SERVICE_KEY` acak ≥16 karakter dan identik di backend dan yolo-service; rotasi dilakukan di keduanya bersamaan.
 - [ ] Service role key hanya ada di backend dan yolo-service (server-side), tidak pernah di frontend.
 - [ ] Smoke test: `curl https://<backend>/health` tanpa key → `{"status":"ok"}`; `curl https://<backend>/healthz` dengan `x-service-key` → `{"status":"ok","app":"peluit"}`.
 - [ ] Dari GPU host: `curl $BACKEND_URL/healthz -H "x-service-key: ..."` untuk memastikan URL publik dan shared key benar.
 - [ ] Proteksi branch `main` aktif; admin pertama sudah dibuat lewat [docs/admin-bootstrap.md](admin-bootstrap.md).
-- [ ] Alur berbayar dibiarkan nonaktif sampai [docs/decisions/payment-gateway.md](decisions/payment-gateway.md) selesai.
+- [ ] LxPay sandbox diverifikasi dengan merchant; DOKU/iPaymu belum diimplementasi atau diverifikasi.
+- [ ] Migrasi backend Hono, Durable Objects, dan deployment satu Worker/domain belum selesai.

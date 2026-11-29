@@ -2,9 +2,12 @@
 node_modules/
 .next/
 dist/
+.open-next/
+.wrangler/
 coverage/
 .vercel/
 *.log
+.dev.vars
 
 # env & secrets
 .env

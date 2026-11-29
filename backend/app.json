@@ -12,7 +12,7 @@
     "LXPAY_API_KEY": { "description": "API key merchant LxPay (xpk_live_…)", "required": false },
     "LXPAY_WEBHOOK_SECRET": { "description": "Secret webhook LxPay dari dashboard merchant", "required": false },
     "LXPAY_BASE_URL": { "description": "Base URL gateway LxPay, default https://leonxlab.app", "required": false },
-    "RESEND_API_KEY": { "description": "API key Resend (password SMTP) untuk email OTP daftar/login" },
+    "RESEND_API_KEY": { "description": "API key Resend HTTP untuk email OTP daftar/login" },
     "RESEND_FROM_EMAIL": { "description": "Pengirim email OTP, contoh: Peluit OTP <otp@id.leonxlab.com>", "required": false },
     "OTP_PEPPER": { "description": "Pepper hash OTP, acak >=32 karakter" }
   },

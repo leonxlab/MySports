@@ -1,5 +1,11 @@
 # Perubahan
 
+## 2026-11-29 — Fondasi deployment frontend Cloudflare dan Resend HTTP
+
+- Frontend Next.js mendapat konfigurasi OpenNext/Wrangler serta perintah preview, deploy, upload, dan type generation untuk Cloudflare Workers.
+- Pengiriman OTP berpindah dari Nodemailer/SMTP ke Resend HTTP API; kegagalan HTTP tidak dianggap sebagai pengiriman berhasil.
+- Backend masih Fastify/Heroku dan realtime masih memakai in-memory hub. Hono, Durable Objects, DOKU/iPaymu, penyatuan domain, dan verifikasi sandbox masih belum selesai.
+
 ## 2026-11-22 — Gateway pembayaran LxPay (QRIS) + rampungkan modul payments
 
 - Gateway ditetapkan: **LxPay** (QRIS LeonXLab, https://leonxlab.app/docs/lxpay) lewat `PAYMENT_PROVIDER=lxpay`. ADR `docs/decisions/payment-gateway.md` kini berstatus diputuskan.
