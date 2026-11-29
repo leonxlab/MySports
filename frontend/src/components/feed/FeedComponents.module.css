@@ -90,6 +90,19 @@
   font-weight: 750;
 }
 
+.avatarPhoto {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarLogo {
+  width: 25px;
+  height: 30px;
+  object-fit: contain;
+}
+
 .composerPrompt {
   align-self: center;
   min-height: 38px;

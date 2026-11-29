@@ -2,12 +2,19 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
 import styles from "./FeedShell.module.css";
 
 export type FeedNavItem =
-  "home" | "community" | "open-play" | "venues" | "equipment" | "notifications" | "profile";
+  | "home"
+  | "community"
+  | "open-play"
+  | "venues"
+  | "equipment"
+  | "notifications"
+  | "profile";
 
 const navigation: { id: FeedNavItem; label: string; href: string; icon: ReactNode }[] = [
   {
@@ -170,6 +177,7 @@ export function FeedShell({
             <span className={styles.loginButton}>Login</span>
           )}
         </Link>
+        {user ? <LogoutButton /> : null}
       </aside>
 
       <section className={styles.center}>
@@ -189,6 +197,60 @@ export function FeedShell({
       <aside aria-label="Panel samping" className={styles.rightPanel}>
         {rightPanel}
       </aside>
+    </div>
+  );
+}
+
+export function LogoutButton({ compact = false }: { compact?: boolean }) {
+  const { signOut } = useMe();
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function logout() {
+    setPending(true);
+    setError(null);
+    try {
+      await signOut();
+      router.replace("/login");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Gagal keluar. Coba lagi.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className={`${styles.logoutContainer}${compact ? ` ${styles.logoutCompact}` : ""}`}>
+      <button
+        aria-label="Keluar"
+        className={styles.logoutButton}
+        disabled={pending}
+        onClick={() => void logout()}
+        title="Keluar"
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="20"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="1.8"
+          viewBox="0 0 24 24"
+          width="20"
+        >
+          <path d="M10 17l5-5-5-5M15 12H3M21 19V5" />
+        </svg>
+        <span>{pending ? "Keluar..." : "Keluar"}</span>
+      </button>
+      {error ? (
+        <p className={styles.logoutError} role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

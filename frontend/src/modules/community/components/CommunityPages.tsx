@@ -15,12 +15,14 @@ import {
   Composer,
   EmptyState,
   FeedShell,
+  LogoutButton,
   PostCard,
   RightPanel,
   Skeleton,
   TabBar,
 } from "@/components/feed";
 import pageStyles from "@/components/feed/FeedPage.module.css";
+import composerStyles from "./CommunityComposer.module.css";
 import { sampleCommunityMembers, sampleCommunityOpenPlays } from "@/modules/feed/sampleData";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
 import { communityApi } from "../api";
@@ -129,10 +131,12 @@ function MediaPicker({
   media,
   onChange,
   onError,
+  compact = false,
 }: {
   media: CommunityMedia[];
   onChange: Dispatch<SetStateAction<CommunityMedia[]>>;
   onError: (message: string | null) => void;
+  compact?: boolean;
 }) {
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [uploading, setUploading] = useState(false);
@@ -160,6 +164,48 @@ function MediaPicker({
     } finally {
       setUploading(false);
     }
+  }
+
+  if (compact) {
+    return (
+      <div className={composerStyles.attachments}>
+        <label className={composerStyles.uploadButton} htmlFor="community-media">
+          <svg
+            aria-hidden="true"
+            fill="none"
+            height="20"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.8"
+            viewBox="0 0 24 24"
+            width="20"
+          >
+            <rect height="16" rx="2" width="18" x="3" y="4" />
+            <circle cx="8.5" cy="9" r="1.5" />
+            <path d="m21 15-5-5L5 20" />
+          </svg>
+          <span>{media.length}/10 file - maks. 50 MB per file</span>
+        </label>
+        <input
+          accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+          className={composerStyles.fileInput}
+          disabled={uploading || media.length >= 10}
+          id="community-media"
+          multiple
+          onChange={(event) => {
+            void uploadFiles(event.currentTarget.files);
+            event.currentTarget.value = "";
+          }}
+          type="file"
+        />
+        {Object.entries(progress).map(([name, value]) => (
+          <p className={composerStyles.uploadProgress} key={name} role="status">
+            {name}: {value}%
+          </p>
+        ))}
+      </div>
+    );
   }
 
   return (
@@ -415,7 +461,7 @@ export function CommunityListPage() {
 }
 
 export function CreateThreadPage() {
-  const { user, isLoading } = useMe();
+  const { user, me, isLoading } = useMe();
   const router = useRouter();
   const [sport, setSport] = useState<CommunitySport>("basketball");
   const [title, setTitle] = useState("");
@@ -442,74 +488,105 @@ export function CreateThreadPage() {
     }
   }
 
-  const header = (
-    <div className={pageStyles.headerInner}>
-      <Link className={pageStyles.inlineMessage} href="/community">
-        ← Kembali ke komunitas
-      </Link>
-      <h1 className={pageStyles.pageTitle}>Buat postingan</h1>
-    </div>
-  );
-  const rightPanel = (
-    <RightPanel title="Bagikan dengan komunitas">
-      <p className={pageStyles.muted}>
-        Ceritakan pengalaman olahraga dengan tetap menghormati pemain lain.
-      </p>
-    </RightPanel>
-  );
+  return (
+    <main className={composerStyles.page}>
+      <header className={composerStyles.header}>
+        <div className={composerStyles.headerContent}>
+          <Link
+            aria-label="Kembali ke komunitas"
+            className={composerStyles.backButton}
+            href="/community"
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              height="21"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.8"
+              viewBox="0 0 24 24"
+              width="21"
+            >
+              <path d="m15 18-6-6 6-6M9 12h12" />
+            </svg>
+          </Link>
+          <div className={composerStyles.headerTitle}>
+            <h1>Buat postingan</h1>
+            <p>Komunitas</p>
+          </div>
+        </div>
+        {user ? <LogoutButton compact /> : null}
+      </header>
 
-  if (isLoading || !user)
-    return (
-      <FeedShell activeNav="community" header={header} hideCompose rightPanel={rightPanel}>
-        <p className={pageStyles.inlineMessage} role="status">
+      {isLoading || !user ? (
+        <p className={composerStyles.sessionStatus} role="status">
           Memeriksa sesi...
         </p>
-      </FeedShell>
-    );
-  return (
-    <FeedShell activeNav="community" header={header} rightPanel={rightPanel}>
-      <form onSubmit={submit} style={styles.panel}>
-        <label style={styles.field}>
-          Olahraga
-          <select
-            onChange={(event) => setSport(event.target.value as CommunitySport)}
-            style={styles.input}
-            value={sport}
-          >
-            {sports.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label style={styles.field}>
-          Judul
+      ) : (
+        <form className={composerStyles.form} onSubmit={submit}>
+          <div className={composerStyles.sportSection}>
+            <img
+              alt=""
+              className={me?.photo_url ? composerStyles.profileAvatar : composerStyles.logoAvatar}
+              src={me?.photo_url || "/brand/peluit-mark.png"}
+            />
+            <div className={composerStyles.sportContent}>
+              <span className={composerStyles.sportLabel}>Olahraga</span>
+              <div aria-label="Pilih olahraga" className={composerStyles.sportChips} role="group">
+                {sports.map((item) => (
+                  <button
+                    aria-pressed={sport === item.value}
+                    className={`${composerStyles.sportChip}${
+                      sport === item.value ? ` ${composerStyles.sportSelected}` : ""
+                    }`}
+                    key={item.value}
+                    onClick={() => setSport(item.value)}
+                    type="button"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <input
+            className={composerStyles.titleInput}
             maxLength={120}
             onChange={(event) => setTitle(event.target.value)}
+            placeholder="Judul postingan"
             required
-            style={styles.input}
             value={title}
           />
-        </label>
-        <label style={styles.field}>
-          Cerita atau pengalaman
           <textarea
+            className={composerStyles.bodyInput}
             maxLength={5000}
             onChange={(event) => setBody(event.target.value)}
+            placeholder="Ceritakan pengalamanmu..."
             rows={6}
-            style={styles.input}
             value={body}
           />
-        </label>
-        <MediaPicker media={media} onChange={setMedia} onError={setError} />
-        <ErrorMessage message={error} />
-        <button disabled={saving || media.length > 10} style={styles.button} type="submit">
-          {saving ? "Menerbitkan..." : "Terbitkan postingan"}
-        </button>
-      </form>
-    </FeedShell>
+
+          {error ? (
+            <p className={composerStyles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <div className={composerStyles.bottomBar}>
+            <MediaPicker compact media={media} onChange={setMedia} onError={setError} />
+            <button
+              className={composerStyles.submitButton}
+              disabled={saving || media.length > 10}
+              type="submit"
+            >
+              {saving ? "Menerbitkan..." : "Terbitkan postingan"}
+            </button>
+          </div>
+        </form>
+      )}
+    </main>
   );
 }
 
