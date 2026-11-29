@@ -2,7 +2,7 @@
 
 Ringkasan semua variabel per layanan. Contoh siap salin ada di `.env.example` tiap folder.
 
-## Backend (Heroku) — `backend/.env`
+## Backend API saat ini (Heroku/Fastify) — `backend/.env`
 
 | Variabel | Wajib | Isi |
 | --- | --- | --- |
@@ -12,9 +12,7 @@ Ringkasan semua variabel per layanan. Contoh siap salin ada di `.env.example` ti
 | `SUPABASE_URL` | ya | URL proyek Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | ya | service role key (jangan pernah ke frontend) |
 | `YOLO_SERVICE_KEY` | ya | kunci bersama ≥16 karakter, harus sama dengan yolo-service |
-| `RESEND_API_KEY` | untuk OTP | API key Resend — juga dipakai sebagai password SMTP (`smtp.resend.com:465`, user `resend`). Kosong = mode dev, kode OTP ke log |
-| `RESEND_SMTP_HOST` | tidak | default `smtp.resend.com` |
-| `RESEND_SMTP_PORT` | tidak | default `465` |
+| `RESEND_API_KEY` | untuk OTP | API key Resend HTTP API. Kosong = mode dev, kode OTP ke log |
 | `RESEND_FROM_EMAIL` | untuk OTP | `Peluit OTP <otp@id.leonxlab.com>` — ganti setelah domain terverifikasi di Resend |
 | `OTP_PEPPER` | ya (produksi) | pepper hash OTP, acak ≥32 karakter |
 | `PAYMENT_PROVIDER` | ya | `lxpay` (produksi) atau `fake` (dev) — keputusan di docs/decisions/payment-gateway.md |
@@ -23,11 +21,11 @@ Ringkasan semua variabel per layanan. Contoh siap salin ada di `.env.example` ti
 | `LXPAY_WEBHOOK_SECRET` | bila lxpay | secret webhook dari dashboard LxPay (header `X-Lxpay-Signature`) |
 | `LXPAY_BASE_URL` | tidak | default `https://leonxlab.app` |
 
-## Frontend (Vercel) — `frontend/.env.local`
+## Frontend (Cloudflare Workers/OpenNext) — `frontend/.env.local`
 
 | Variabel | Isi |
 | --- | --- |
-| `NEXT_PUBLIC_API_URL` | URL backend (Heroku) |
+| `NEXT_PUBLIC_API_URL` | URL API Fastify yang saat ini masih terpisah (mis. Heroku) |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL proyek Supabase |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key (bukan service role) |
 
@@ -37,7 +35,7 @@ Ringkasan semua variabel per layanan. Contoh siap salin ada di `.env.example` ti
 | --- | --- |
 | `SUPABASE_URL` | URL proyek Supabase (bucket segments/models) |
 | `SUPABASE_SERVICE_ROLE_KEY` | service role key |
-| `BACKEND_URL` | URL backend publik (Heroku), contoh `https://peluit-api.herokuapp.com` |
+| `BACKEND_URL` | URL API publik (saat ini Fastify/Heroku), contoh `https://peluit-api.herokuapp.com` |
 | `YOLO_SERVICE_KEY` | kunci bersama, sama dengan backend |
 
 ## Integrasi antar host (app utama ↔ yolo-service)

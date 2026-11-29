@@ -44,14 +44,15 @@ describe("server", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it("endpoint service lolos dengan x-service-key yang benar", async () => {
+  it("endpoint service memvalidasi payload setelah x-service-key lolos", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/v1/devices/events",
       headers: { "x-service-key": testEnv.YOLO_SERVICE_KEY },
       payload: {},
     });
-    expect(res.statusCode).toBe(501);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("VALIDATION_ERROR");
   });
 
   it("modul vip tidak punya endpoint", async () => {

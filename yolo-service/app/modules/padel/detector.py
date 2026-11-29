@@ -54,6 +54,7 @@ class PadelDetector(SportDetector):
             raise RuntimeError(
                 f"padel: bobot {weights} tidak punya kelas bola {sorted(BALL_CLASSES)}"
             )
+        self.ball_class = self.ball_ids[0]  # dibaca app/live.py untuk stream langsung
         log.info("padel: bobot %s, kelas bola %s", weights, self.ball_ids)
 
     def track_ball(

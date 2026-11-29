@@ -17,7 +17,7 @@ from pathlib import Path
 from app.core.config import settings
 from app.core.detector import SegmentContext
 from app.core.device import resolve_device
-from app.modules.badminton.detector import CUSTOM_WEIGHTS, BadmintonDetector
+from app.modules.badminton.detector import BadmintonDetector
 from app.modules.badminton.landing import classify_landing, find_landings
 from app.modules.calibration.points import CourtMapper
 from demo.common import DemoSport, create_demo_app, run, segment_id_for
@@ -84,8 +84,7 @@ def analyze(path: Path, mapper: CourtMapper, calibration: dict, video_id: str) -
 
 
 def tracker_info() -> str:
-    custom = settings.models_dir / CUSTOM_WEIGHTS
-    return f"YOLO {CUSTOM_WEIGHTS}" if custom.exists() else "pelacak gerak (tanpa model)"
+    return detector().tracker_name
 
 
 app = create_demo_app(

@@ -16,8 +16,6 @@ export const testEnv: Env = {
   LXPAY_WEBHOOK_SECRET: "",
   LXPAY_BASE_URL: "https://leonxlab.app",
   RESEND_API_KEY: "",
-  RESEND_SMTP_HOST: "smtp.resend.com",
-  RESEND_SMTP_PORT: 465,
   RESEND_FROM_EMAIL: "Peluit <test@example.com>",
   OTP_PEPPER: "test-pepper",
 };

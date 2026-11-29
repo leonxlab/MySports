@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app";
 import { testEnv } from "./helpers";
 import { RealtimeHub } from "../src/core/realtime";
@@ -195,5 +195,48 @@ describe("auth-otp rate limit (unit service)", () => {
     const service = createAuthOtpService({ env: testEnv, supabase });
     const res = await service.request({ email: "dev@y.co", purpose: "signup" }, undefined);
     expect(res.sent).toBe(true);
+  });
+
+  it("mengirim OTP melalui Resend HTTP API", async () => {
+    const supabase = countdownSupabase([{ data: [], error: null }]);
+    const { createAuthOtpService } = await import("../src/modules/auth-otp/service");
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    const service = createAuthOtpService({
+      env: { ...testEnv, RESEND_API_KEY: "re_test_key" },
+      supabase,
+      fetchImpl,
+    });
+
+    await service.request({ email: "dev@y.co", purpose: "signup" }, undefined);
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://api.resend.com/emails",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Authorization: "Bearer re_test_key" }),
+      }),
+    );
+    const requestBody = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
+    expect(requestBody).toMatchObject({
+      from: testEnv.RESEND_FROM_EMAIL,
+      to: ["dev@y.co"],
+      subject: "Kode daftar Peluit",
+    });
+  });
+
+  it("melaporkan kegagalan HTTP Resend, tidak menganggap email terkirim", async () => {
+    const supabase = countdownSupabase([{ data: [], error: null }]);
+    const { createAuthOtpService } = await import("../src/modules/auth-otp/service");
+    const service = createAuthOtpService({
+      env: { ...testEnv, RESEND_API_KEY: "re_test_key" },
+      supabase,
+      fetchImpl: async () => new Response(null, { status: 403 }),
+    });
+
+    await expect(service.request({ email: "dev@y.co", purpose: "signup" }, undefined)).rejects.toMatchObject({
+      status: 502,
+      code: "OTP_SEND_FAILED",
+    });
   });
 });

@@ -60,10 +60,10 @@ Prompt pembuka: [`prompts/Aldo/00-kickoff.md`](prompts/Aldo/00-kickoff.md)
 | Modul       | Isi                                                                       | Layer              | Fase | Bobot | Effort AI | Bergantung pada | Prompt                                | Status      |
 | ----------- | ------------------------------------------------------------------------- | ------------------ | ---- | ----- | --------- | --------------- | ------------------------------------- | ----------- |
 | scoring     | Skor dan statistik                                                        | backend + frontend | 2    | 3     | High      | match           | [prompt](prompts/Aldo/scoring.md)     | kode selesai, test dan migrasi belum dijalankan |
-| devices     | Device dan deteksi AI                                                     | backend + frontend | 3    | 3     | High      | match, scoring  | [prompt](prompts/Aldo/devices.md)     | kode selesai, test dan uji HP belum dijalankan |
+| devices     | Device dan deteksi AI                                                     | backend + frontend | 3    | 3     | High      | match, scoring  | [prompt](prompts/Aldo/devices.md)     | jalan; kalibrasi kamera terhubung, test dan uji HP belum dijalankan |
 | calibration | Titik ring, gawang, dan garis dari Coach                                  | yolo-service       | 3    | 1     | Medium    | -               | [prompt](prompts/Aldo/calibration.md) | belum mulai |
-| basketball  | Bola masuk ring. Pembeda 2/3 poin belum tercakup (pertanyaan terbuka #10) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Aldo/basketball.md)  | belum mulai |
-| futsal      | Bola masuk gawang (gol)                                                   | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Aldo/futsal.md)      | belum mulai |
+| basketball  | Bola masuk ring. Pembeda 2/3 poin belum tercakup (pertanyaan terbuka #10) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Aldo/basketball.md)  | logika selesai, belum diuji pada klip dan GPU |
+| futsal      | Bola masuk gawang (gol)                                                   | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Aldo/futsal.md)      | logika selesai, belum diuji pada klip dan GPU |
 
 ### Eugene (dev-d): AI olahraga raket, Level, dan fondasi UI (bobot 13)
 
@@ -74,7 +74,7 @@ Prompt pembuka: [`prompts/Eugene/00-kickoff.md`](prompts/Eugene/00-kickoff.md)
 | Modul         | Isi                                                                  | Layer              | Fase | Bobot | Effort AI | Bergantung pada | Prompt                                    | Status      |
 | ------------- | -------------------------------------------------------------------- | ------------------ | ---- | ----- | --------- | --------------- | ----------------------------------------- | ----------- |
 | level         | Level dan jam main                                                   | backend + frontend | 3    | 2     | Medium    | devices         | [prompt](prompts/Eugene/level.md)         | belum mulai |
-| badminton     | Kok jatuh di dalam atau di luar garis                                | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/badminton.md)     | jalan (detektor gerak + test sintetis; belum diuji klip nyata, belum ada badminton.pt) |
+| badminton     | Kok jatuh di dalam atau di luar garis                                | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/badminton.md)     | jalan; YOLO11 lokal bila ada, selain itu pelacak gerak; heuristik landing, test sintetis; belum diuji klip nyata/GPU |
 | tennis        | Bola mendarat di dalam atau di luar garis (usulan, belum diputuskan) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/tennis.md)        | belum mulai |
 | padel         | Bola mendarat di dalam atau di luar garis (usulan, belum diputuskan) | yolo-service       | 3    | 3     | High      | -               | [prompt](prompts/Eugene/padel.md)         | jalan (detektor + test sintetis; belum diuji klip nyata) |
 | play_activity | Menit main nyata (orang + bola) untuk Level                          | yolo-service       | 3    | 2     | High      | -               | [prompt](prompts/Eugene/play-activity.md) | belum mulai |
