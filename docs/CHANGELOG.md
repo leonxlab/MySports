@@ -7,6 +7,10 @@
 - Pengiriman OTP memakai Resend HTTP API.
 - Deployment Cloudflare dan integrasi realtime production belum diuji pada akun staging. DOKU/iPaymu dan uji sandbox payment belum diimplementasikan.
 
+## 2026-11-29 — Atribusi tim pembuat
+
+- Footer aplikasi menggunakan label **Peluit oleh sumpah easy banget**; nama produk tetap Peluit.
+
 ## 2026-11-22 — Gateway pembayaran LxPay (QRIS) + rampungkan modul payments
 
 - Gateway ditetapkan: **LxPay** (QRIS LeonXLab, https://leonxlab.app/docs/lxpay) lewat `PAYMENT_PROVIDER=lxpay`. ADR `docs/decisions/payment-gateway.md` kini berstatus diputuskan.

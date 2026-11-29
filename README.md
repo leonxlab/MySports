@@ -14,7 +14,7 @@
 
 > Nama sebelumnya: MySports / Open Play. Semua penyebutan lama di dokumen kini merujuk aplikasi Peluit.
 
-Aplikasi Peluit — join open play, skor otomatis AI (YOLO), dan statistik lima cabang: basket, padel, badminton, futsal, tennis.
+Aplikasi Peluit — join open play, skor otomatis AI (YOLO), dan statistik lima cabang: basket, padel, badminton, futsal, tennis. Dibuat oleh tim sumpah easy banget.
 
 Detail produk: [`docs/proposal.md`](docs/proposal.md).
 

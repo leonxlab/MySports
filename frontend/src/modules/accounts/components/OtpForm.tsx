@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { authOtpApi, exchangeSession } from "../auth-otp-api";
 import type { OtpPurpose } from "../auth-otp-api";
+import { AuthShell } from "./AuthShell";
+import styles from "./AuthShell.module.css";
 
 /**
  * Form OTP email dua langkah: minta kode → verifikasi.
@@ -31,9 +34,7 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
       setInfoMessage(`Kode dikirim ke ${email}. Cek folder spam bila tidak ada.`);
       setStep("code");
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Gagal meminta kode. Coba lagi.",
-      );
+      setErrorMessage(error instanceof Error ? error.message : "Gagal meminta kode. Coba lagi.");
     } finally {
       setIsLoading(false);
     }
@@ -68,43 +69,13 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
     }
   }
 
-  const inputStyle = {
-    border: "1px solid #cbd5e1",
-    borderRadius: 8,
-    font: "inherit",
-    minHeight: 48,
-    padding: "0 12px",
-    width: "100%",
-    boxSizing: "border-box" as const,
-  };
-
   return (
-    <main
-      style={{
-        alignItems: "center",
-        background: "#f8fafc",
-        display: "flex",
-        justifyContent: "center",
-        minHeight: "100vh",
-        padding: 24,
-      }}
-    >
-      <section
-        aria-labelledby="otp-title"
-        style={{
-          background: "#fff",
-          border: "1px solid #e2e8f0",
-          borderRadius: 16,
-          boxShadow: "0 12px 32px rgb(15 23 42 / 8%)",
-          maxWidth: 420,
-          padding: 32,
-          width: "100%",
-        }}
-      >
-        <h1 id="otp-title" style={{ color: "#0f172a", margin: "0 0 8px" }}>
+    <AuthShell compactMobile>
+      <div>
+        <h1 className={styles.title} id="otp-title">
           {heading}
         </h1>
-        <p style={{ color: "#475569", margin: "0 0 24px" }}>
+        <p className={styles.description}>
           {step === "email"
             ? `Masukkan email kamu${isSignup ? " untuk mendaftar" : " untuk menerima kode masuk"}.`
             : `Kode dikirim ke ${email}. Berlaku 5 menit.`}
@@ -112,13 +83,13 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
 
         {step === "email" ? (
           <form
+            className={styles.formStack}
             onSubmit={(event) => {
               event.preventDefault();
               if (!isLoading) void requestCode();
             }}
-            style={{ display: "grid", gap: 12 }}
           >
-            <label htmlFor="otp-email" style={{ color: "#0f172a", fontWeight: 600 }}>
+            <label className={styles.label} htmlFor="otp-email">
               Email
             </label>
             <input
@@ -129,23 +100,13 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
               onChange={(event) => setEmail(event.target.value)}
               placeholder="nama@email.com"
               required
-              style={inputStyle}
+              className={styles.fieldInput}
               type="email"
               value={email}
             />
             <button
+              className={styles.primaryButton}
               disabled={isLoading || !email.trim()}
-              style={{
-                background: "var(--color-primary)",
-                border: "none",
-                borderRadius: 8,
-                color: "#fff",
-                cursor: isLoading ? "wait" : "pointer",
-                font: "inherit",
-                fontWeight: 600,
-                minHeight: 48,
-                opacity: isLoading ? 0.7 : 1,
-              }}
               type="submit"
             >
               {isLoading ? "Mengirim kode..." : "Kirim kode"}
@@ -153,13 +114,13 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
           </form>
         ) : (
           <form
+            className={styles.formStack}
             onSubmit={(event) => {
               event.preventDefault();
               if (!isLoading) void verifyCode();
             }}
-            style={{ display: "grid", gap: 12 }}
           >
-            <label htmlFor="otp-code" style={{ color: "#0f172a", fontWeight: 600 }}>
+            <label className={styles.label} htmlFor="otp-code">
               Kode 6 digit
             </label>
             <input
@@ -172,41 +133,24 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
               pattern="\d{6}"
               placeholder="••••••"
               required
-              style={{ ...inputStyle, letterSpacing: 8, textAlign: "center" }}
+              className={`${styles.fieldInput} ${styles.codeInput}`}
               type="text"
               value={code}
             />
             <button
+              className={styles.primaryButton}
               disabled={isLoading || code.length !== 6}
-              style={{
-                background: "var(--color-primary)",
-                border: "none",
-                borderRadius: 8,
-                color: "#fff",
-                cursor: isLoading ? "wait" : "pointer",
-                font: "inherit",
-                fontWeight: 600,
-                minHeight: 48,
-                opacity: isLoading ? 0.7 : 1,
-              }}
               type="submit"
             >
               {isLoading ? "Memeriksa..." : isSignup ? "Buat akun" : "Masuk"}
             </button>
             <button
+              className={styles.secondaryAction}
               disabled={isLoading}
               onClick={() => {
                 setStep("email");
                 setCode("");
                 setInfoMessage("");
-              }}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "#475569",
-                cursor: "pointer",
-                font: "inherit",
-                textDecoration: "underline",
               }}
               type="button"
             >
@@ -216,23 +160,23 @@ export function OtpForm({ purpose }: { purpose: OtpPurpose }) {
         )}
 
         {infoMessage ? (
-          <p aria-live="polite" style={{ color: "#166534", margin: "16px 0 0" }}>
+          <p aria-live="polite" className={styles.statusMessage}>
             {infoMessage}
           </p>
         ) : null}
         {errorMessage ? (
-          <p aria-live="polite" role="alert" style={{ color: "#b91c1c", margin: "16px 0 0" }}>
+          <p aria-live="polite" className={styles.errorMessage} role="alert">
             {errorMessage}
           </p>
         ) : null}
 
-        <p style={{ color: "#475569", margin: "24px 0 0" }}>
+        <p className={styles.formFooter}>
           {isSignup ? "Sudah punya akun? " : "Belum punya akun? "}
-          <a href={isSignup ? "/login" : "/register"} style={{ color: "#0f172a" }}>
+          <Link className={styles.secondaryAction} href={isSignup ? "/login" : "/register"}>
             {isSignup ? "Masuk" : "Daftar"}
-          </a>
+          </Link>
         </p>
-      </section>
-    </main>
+      </div>
+    </AuthShell>
   );
 }

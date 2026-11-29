@@ -20,10 +20,11 @@ export default function PrivacyPage() {
         <section className={styles.section}>
           <h2>1. Tentang kebijakan ini</h2>
           <p>
-            Peluit dikelola oleh LeonXLab. Kebijakan ini menjelaskan data yang diproses ketika Anda
-            menggunakan akun, open play, lapangan, komunitas, pembayaran, dan fitur kamera Peluit.
-            Hubungi <a href="mailto:company@leonxlab.com">company@leonxlab.com</a> untuk pertanyaan
-            tentang kebijakan atau pengelolaan data.
+            Layanan Peluit dibuat dan dikelola oleh tim sumpah easy banget. Kebijakan ini
+            menjelaskan data yang diproses ketika Anda menggunakan akun, open play, lapangan,
+            komunitas, pembayaran, dan fitur kamera Peluit. Hubungi{" "}
+            <a href="mailto:company@leonxlab.com">company@leonxlab.com</a> untuk pertanyaan tentang
+            kebijakan atau pengelolaan data.
           </p>
         </section>
 
