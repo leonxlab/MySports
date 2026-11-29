@@ -26,7 +26,7 @@ export interface CreateBookingBody {
 }
 export interface CreateBookingResult {
   bookingId: string;
-  checkout: CheckoutResult;
+  checkout: CheckoutResult | null;
 }
 
 export type BookingStatus = "pending_payment" | "confirmed" | "cancelled" | "expired" | string;

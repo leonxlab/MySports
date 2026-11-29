@@ -305,6 +305,7 @@ export function createPaymentsService(ctx: AppContext, deps: Dependencies = {}) 
       }
       const slots = await venues.findFreeSlots(input.courtId, input.startsAt, input.endsAt);
       if (!slots) throw new AppError(409, "SLOT_UNAVAILABLE", "Jam yang dipilih tidak tersedia");
+      const isFree = bookingPrice(court.pricePerHour, input.startsAt, input.endsAt) === 0;
       await venues.markSlotBooked(slots.map((s) => s.id));
 
       try {
@@ -315,11 +316,15 @@ export function createPaymentsService(ctx: AppContext, deps: Dependencies = {}) 
             court_id: input.courtId,
             starts_at: input.startsAt,
             ends_at: input.endsAt,
+            payment_id: null,
+            status: isFree ? "confirmed" : "pending",
           })
           .select("id")
           .single();
         if (error) throw error;
         const bookingId = data.id as string;
+        if (isFree) return { bookingId, checkout: null };
+
         const checkout = await service.createCheckout({
           payerId: input.bookedBy,
           targetType: "court_booking",

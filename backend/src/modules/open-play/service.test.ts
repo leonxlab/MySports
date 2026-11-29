@@ -126,6 +126,9 @@ describe("join dan leave", () => {
 
   it("gratis: langsung terkonfirmasi tanpa checkout", async () => {
     const { service, deps, fake } = setup({ price: 0 });
+    deps.payments.createCheckout.mockRejectedValueOnce(
+      new AppError(503, "PAYMENT_PROVIDER_NOT_CONFIGURED", "gateway belum dikonfigurasi"),
+    );
     const r = await service.join("player", "op1");
     expect(r).toEqual({ status: "confirmed", checkout: null });
     expect(deps.payments.createCheckout).not.toHaveBeenCalled();
