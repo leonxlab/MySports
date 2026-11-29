@@ -6,6 +6,8 @@ export const venuesApi = {
   /** Cari lapangan berdasarkan jarak dan cabang */
   searchVenues: (query: SearchVenuesQuery) =>
     apiClient.request<VenueView[]>("GET", "/venues", { query: { ...query } }),
+  /** Lapangan disetujui dengan court aktif untuk pilihan form Open Play */
+  listApproved: () => apiClient.request<VenueView[]>("GET", "/venues/options"),
   /** Lapangan menunggu persetujuan [admin] */
   listPendingVenues: () => apiClient.request<VenueView[]>("GET", "/venues/pending"),
   /** Lapangan milik Owner, semua status [owner] */

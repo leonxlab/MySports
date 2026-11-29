@@ -27,6 +27,7 @@ Semua endpoint backend sudah berjalan. Frontend belum. Ubah tabel ini bersamaan 
 | --- | --- | --- | --- |
 | GET | `/` | Cari lapangan berdasarkan jarak dan cabang (lat, lng, sport, radius) | publik |
 | GET | `/pending` | Lapangan menunggu persetujuan | admin |
+| GET | `/options` | Lapangan disetujui beserta court aktif untuk pilihan form Open Play | publik |
 | GET | `/:id` | Detail lapangan | publik |
 | POST | `/` | Daftarkan lapangan baru | owner lapangan |
 | PATCH | `/:id` | Ubah data lapangan | owner lapangan |
