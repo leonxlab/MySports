@@ -14,10 +14,8 @@ const schema = z.object({
   LXPAY_API_KEY: z.string().default(""),
   LXPAY_WEBHOOK_SECRET: z.string().default(""),
   LXPAY_BASE_URL: z.string().default("https://leonxlab.app"),
-  // OTP email via SMTP Resend (modul auth-otp). Nonaktif bila API key kosong.
+  // OTP email via Resend HTTP API (modul auth-otp). Nonaktif bila API key kosong.
   RESEND_API_KEY: z.string().default(""),
-  RESEND_SMTP_HOST: z.string().default("smtp.resend.com"),
-  RESEND_SMTP_PORT: z.coerce.number().default(465),
   RESEND_FROM_EMAIL: z.string().default("Peluit OTP <otp@id.leonxlab.com>"),
   OTP_PEPPER: z.string().default(""),
 });

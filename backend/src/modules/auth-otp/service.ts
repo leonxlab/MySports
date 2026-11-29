@@ -1,7 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import nodemailer from "nodemailer";
-import type { Transporter } from "nodemailer";
 import { AppError, unauthorized } from "../../core/errors";
 import {
   otpRequestSchema,
@@ -12,8 +10,7 @@ import {
 } from "./schema";
 
 /**
- * OTP email untuk daftar dan login. Kode 6 digit dikirim via SMTP Resend
- * (smtp.resend.com:465, user "resend", password = RESEND_API_KEY).
+ * OTP email untuk daftar dan login. Kode 6 digit dikirim via Resend HTTP API.
  * Penyimpanan di tabel `auth_otp_codes` (hash saja, tidak pernah teks polos).
  * Rate limit bertingkat supaya tidak bisa dipakai spam:
  *   - kirim: maks 5 permintaan per email per jam, maks 30 per IP per jam
@@ -59,49 +56,50 @@ export function createAuthOtpService(ctx: {
     SUPABASE_URL: string;
     SUPABASE_SERVICE_ROLE_KEY: string;
     RESEND_API_KEY: string;
-    RESEND_SMTP_HOST: string;
-    RESEND_SMTP_PORT: number;
     RESEND_FROM_EMAIL: string;
     OTP_PEPPER: string;
   };
   supabase: import("@supabase/supabase-js").SupabaseClient;
+  fetchImpl?: typeof fetch;
 }): AuthOtpService {
   const { env, supabase } = ctx;
+  const fetchImpl = ctx.fetchImpl ?? fetch;
   const pepper = env.OTP_PEPPER || env.SUPABASE_SERVICE_ROLE_KEY.slice(0, 32);
-  // SMTP Resend: user tetap "resend", password = API key. Kosong = mode dev (kode ke log).
-  const transporter: Transporter | null = env.RESEND_API_KEY
-    ? nodemailer.createTransport({
-        host: env.RESEND_SMTP_HOST,
-        port: env.RESEND_SMTP_PORT,
-        secure: true,
-        auth: { user: "resend", pass: env.RESEND_API_KEY },
-      })
-    : null;
 
   function emailOf(raw: string) {
     return raw.trim().toLowerCase();
   }
 
   async function sendEmail(to: string, code: string, purpose: OtpPurpose) {
-    if (!transporter) {
+    if (!env.RESEND_API_KEY) {
       // Dev tanpa RESEND_API_KEY: kode ditulis ke log supaya bisa dicoba.
       console.warn(`[auth-otp] RESEND_API_KEY kosong — kode untuk ${to}: ${code}`);
       return;
     }
     const subject = purpose === "signup" ? "Kode daftar Peluit" : "Kode masuk Peluit";
     try {
-      await transporter.sendMail({
-        from: env.RESEND_FROM_EMAIL,
-        to,
-        subject,
-        text: `Kode ${purpose === "signup" ? "pendaftaran" : "login"} kamu: ${code}\n\nBerlaku ${CODE_TTL_MINUTES} menit. Jangan bagikan kode ini kepada siapa pun. Kalau bukan kamu yang meminta, abaikan email ini.`,
-        html: `<div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 24px; border: 1px solid #e5e5e5; border-radius: 8px;">
+      const response = await fetchImpl("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: env.RESEND_FROM_EMAIL,
+          to: [to],
+          subject,
+          text: `Kode ${purpose === "signup" ? "pendaftaran" : "login"} kamu: ${code}\n\nBerlaku ${CODE_TTL_MINUTES} menit. Jangan bagikan kode ini kepada siapa pun. Kalau bukan kamu yang meminta, abaikan email ini.`,
+          html: `<div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 24px; border: 1px solid #e5e5e5; border-radius: 8px;">
   <h2 style="margin: 0 0 8px;">Peluit</h2>
   <p style="color: #555;">Gunakan kode ${purpose === "signup" ? "pendaftaran" : "verifikasi"} berikut untuk melanjutkan:</p>
   <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; text-align: center; margin: 24px 0;">${code}</p>
   <p style="color: #555; font-size: 14px;">Kode berlaku selama ${CODE_TTL_MINUTES} menit. Jangan bagikan kode ini kepada siapa pun, termasuk pihak Peluit.</p>
 </div>`,
+        }),
       });
+      if (!response.ok) {
+        throw new Error(`Resend API menolak email (HTTP ${response.status})`);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       throw new AppError(502, "OTP_SEND_FAILED", `Gagal mengirim email: ${message}`);

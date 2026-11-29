@@ -3,16 +3,16 @@
 Ringkasan dari `docs/proposal.md` bagian Arsitektur. Kalau dokumen ini dan proposal berbeda, proposal yang benar (lalu perbaiki dokumen ini).
 
 ```
-Web (Next.js, Vercel) ──┐
-App iOS/Android (nanti) ─┼──► Backend API (Fastify, Heroku) ──► Supabase (Postgres, Auth, Storage)
-                         │        REST + WebSocket                      ▲        ▲
-                         │                                              │        │
-Kamera (browser) ── upload segmen lewat signed URL ─────────────────────┘        │
-                                                                                 │
-                                     yolo-service (GPU sewa) ── ambil antrean ───┘
+Web (Next.js/OpenNext, Cloudflare Worker) ──► Backend API (Fastify, Heroku) ──► Supabase (Postgres, Auth, Storage)
+App iOS/Android (nanti) ────────────────────►         REST + WebSocket                  ▲        ▲
+Kamera (browser) ── upload segmen lewat signed URL ────────────────────────────────────┘        │
+                                                                                                 │
+                                     yolo-service (GPU lokal/sewa) ── ambil antrean ─────────────┘
                                               │
-                                              └── kirim event ──► Backend API (/devices/events)
+                                              └── kirim event outbound ──► Backend API (/devices/events)
 ```
+
+**Status migrasi (2026-11-29):** target OpenNext untuk frontend telah ditambahkan. Backend tetap Fastify/Heroku dan realtime tetap memakai in-memory hub; Hono, Durable Objects, serta satu Worker/domain belum tersedia. YOLO tetap di luar Cloudflare.
 
 ## Pembagian tanggung jawab
 
@@ -26,7 +26,7 @@ Kamera (browser) ── upload segmen lewat signed URL ────────�
 ## Alur video dan deteksi
 
 1. Kamera Home dan Away merekam dan memecah video menjadi segmen (maksimal 50 MB). Format segmen masih terbuka (pertanyaan #13 di proposal; usulan: potongan MediaRecorder dulu, lihat [memo format segmen](decisions/video-segment-format.md)).
-2. Kamera minta signed URL ke `POST /devices/sessions/:id/segments/sign`, lalu mengunggah **langsung ke Supabase Storage**. Tidak lewat Heroku karena router Heroku memutus request di 30 detik.
+2. Kamera minta signed URL ke `POST /devices/sessions/:id/segments/sign`, lalu mengunggah **langsung ke Supabase Storage**. Tidak melewati backend karena upload video besar perlu tetap terpisah dari request API.
 3. Kamera memanggil `.../segments/:segmentId/uploaded`. Baris `video_segments` berstatus `queued`.
 4. Worker YOLO memanggil `claim_next_segment()`, mengunduh segmen, mendeteksi, lalu mengirim batch event ke `POST /devices/events` (header `x-service-key`, kontrak di `contracts/`).
 5. Backend menyimpan event ke `score_events` berstatus `suggested` (kunci `event_id`, aman dikirim ulang) dan menyiarkannya lewat WebSocket ke controller Coach.

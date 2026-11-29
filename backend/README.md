@@ -1,6 +1,6 @@
 # backend
 
-API Peluit. Fastify + TypeScript + zod, data di Supabase, deploy ke Heroku.
+API Peluit. Fastify + TypeScript + zod, data di Supabase, saat ini deploy ke Heroku. Porting ke Hono/Cloudflare Workers belum selesai.
 
 ```bash
 cp .env.example .env
