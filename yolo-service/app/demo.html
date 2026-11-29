@@ -53,6 +53,14 @@
   <button id="swap" type="button">Tukar sisi</button>
 </div>
 <div class="row">
+  <label><input id="byShirt" type="checkbox" checked> Tim dari warna baju pencetak</label>
+  <label>Home <input id="colorHome" type="color" value="#1f5fd1"></label>
+  <button class="pickShirt" data-team="home" type="button">Ambil dari pemain</button>
+  <label>Away <input id="colorAway" type="color" value="#141414"></label>
+  <button class="pickShirt" data-team="away" type="button">Ambil dari pemain</button>
+  <span id="shirtHint">Pemain diberi label tim dari warna bajunya. Bila warna tidak jelas, poin ikut pengaturan ring.</span>
+</div>
+<div class="row">
   <label>Nilai tembakan <select id="points"><option value="2">2 poin</option><option value="3">3 poin</option><option value="1">1 poin</option></select></label>
   <button id="manualHome" type="button">+ Home manual</button>
   <button id="manualAway" type="button">+ Away manual</button>
@@ -91,6 +99,12 @@ const REL_RIM = { x1: -50, y1: 0, x2: 50, y2: 0 };
 // Pemilihan bola: posisi semua kandidat 15 frame terakhir (untuk menyaring benda diam seperti lampu) dan
 // posisi bola terakhir yang dipakai (bola harus bergerak menyambung, tidak melompat jauh).
 let recent = [], lastBall = null;
+// Riwayat ~5 detik: bola terpilih dan pemain (dengan tim dari warna baju) per frame, untuk mencari pencetak.
+let history = [];
+const HISTORY_MS = 5000;
+const SERVER_CONF = 0.05;   // server diminta deteksi serendah ini; disaring lagi di halaman
+const NEAR_RIM = 3;         // bola dalam 3 lebar ring dari ring cukup berkeyakinan SERVER_CONF
+const PERSON_CONF = 0.35;
 const entries = [];
 
 const need = () => (mode === "half" ? 1 : 2);
@@ -112,7 +126,7 @@ function stop() {
   source = null;
 }
 
-function newTrail() { recent = []; lastBall = null; for (const r of rims) { r.trail = []; r.lastMade = -Infinity; } }
+function newTrail() { recent = []; lastBall = null; history = []; for (const r of rims) { r.trail = []; r.lastMade = -Infinity; } }
 
 // Pilih satu bola dari kandidat frame ini, atau null.
 function chooseBall(balls, tMs) {
@@ -135,6 +149,69 @@ function chooseBall(balls, tMs) {
   }
   if (ball) lastBall = { ...ball, t: tMs };
   return ball;
+}
+
+// sRGB (0-255) -> CIE Lab, untuk jarak warna yang mendekati penglihatan manusia.
+function lab([r, g, b]) {
+  const lin = (c) => { c /= 255; return c > 0.04045 ? ((c + 0.055) / 1.055) ** 2.4 : c / 12.92; };
+  const [R, G, B] = [lin(r), lin(g), lin(b)];
+  const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (841 / 108) * t + 4 / 29);
+  const X = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), Y = f(0.2126 * R + 0.7152 * G + 0.0722 * B),
+    Z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+}
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+
+// Warna baju: median piksel badan (tengah kotak orang, 25-55% dari atas; di bawah rambut panjang,
+// di atas celana), dari frame yang sama dengan deteksi.
+function shirtColor(box) {
+  const [x1, y1, x2, y2] = box, w = x2 - x1, h = y2 - y1;
+  const sx = Math.round(x1 + 0.3 * w), sy = Math.round(y1 + 0.25 * h);
+  const sw = Math.max(1, Math.round(0.4 * w)), sh = Math.max(1, Math.round(0.3 * h));
+  if (sx < 0 || sy < 0 || sx + sw > frame.width || sy + sh > frame.height) return null;
+  const px = frameCtx.getImageData(sx, sy, sw, sh).data;
+  const r = [], g = [], b = [];
+  const step = 4 * Math.max(1, Math.floor((sw * sh) / 400));
+  for (let i = 0; i < px.length; i += step) { r.push(px[i]); g.push(px[i + 1]); b.push(px[i + 2]); }
+  return [median(r), median(g), median(b)];
+}
+
+// Tim dari warna baju, atau null bila tidak cukup mirip dengan salah satu warna tim.
+function teamByColor(rgb) {
+  if (!rgb) return null;
+  const c = lab(rgb);
+  const chroma = (v) => Math.hypot(v[1], v[2]);
+  // Corak warna (a, b) lebih menentukan daripada terang-gelap (L): bayangan dan lampu mengubah L.
+  // Warna tim netral (hitam/putih/abu) hanya cocok dengan baju yang juga netral, supaya cokelat/rambut
+  // tidak dianggap baju hitam.
+  const d = (hex) => {
+    const t = lab(hexRgb(hex));
+    if (chroma(t) < 10 && chroma(c) > 14) return Infinity;
+    return Math.hypot(0.5 * (c[0] - t[0]), c[1] - t[1], c[2] - t[2]);
+  };
+  const dh = d($("colorHome").value), da = d($("colorAway").value);
+  const best = Math.min(dh, da);
+  if (best > 25 || Math.abs(dh - da) < 8) return null; // terlalu jauh dari keduanya, atau di tengah-tengah
+  return dh < da ? "home" : "away";
+}
+
+// Pencetak: mundur dari saat bola masuk ke frame terakhir ketika bola masih di tangan seorang pemain
+// (di dalam kotak orang yang diperlebar, setinggi kepala sampai pinggang). Hasil: { team, t } atau null.
+function shooterBefore(tMs) {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const f = history[i];
+    if (f.t > tMs) continue;
+    if (tMs - f.t > 4000) break;
+    if (!f.ball) continue;
+    for (const p of f.persons) {
+      const [x1, y1, x2, y2] = p.box, w = x2 - x1, h = y2 - y1;
+      const inX = f.ball.x > x1 - 0.3 * w && f.ball.x < x2 + 0.3 * w;
+      const inY = f.ball.y > y1 - 0.4 * h && f.ball.y < y1 + 0.6 * h;
+      if (inX && inY) return { team: p.team, t: f.t };
+    }
+  }
+  return null;
 }
 
 function setRims(list, from) {
@@ -184,15 +261,31 @@ function grabFrame() {
 async function processFrame(tMs, mine) {
   if (!video.videoWidth) return;
   const tracking = $("track").checked && rims.length > 0;
-  const query = "/detect?conf=" + $("conf").value + (tracking ? "&rims=" + need() : "");
+  const query = "/detect?conf=" + SERVER_CONF + (tracking ? "&rims=" + need() : "");
   const data = await api(query, { method: "POST", body: await grabFrame() });
   if (mine !== run) return;
-  lastData = data;
   if (tracking) follow(data.rims.rims);
+  // Saring: orang yakin; bola ikut slider, kecuali dekat ring (bola di jaring sering berkeyakinan rendah).
+  const minConf = Number($("conf").value);
+  const nearRim = (d) => rims.some((r) => {
+    const x = (d.box[0] + d.box[2]) / 2, y = (d.box[1] + d.box[3]) / 2;
+    return Math.hypot(x - (r.x1 + r.x2) / 2, y - (r.y1 + r.y2) / 2) < NEAR_RIM * r.w;
+  });
+  data.detections = data.detections.filter((d) =>
+    d.label === "person" ? d.confidence >= PERSON_CONF
+      : d.label === "sports ball" ? d.confidence >= minConf || nearRim(d) : false);
+  const persons = data.detections.filter((d) => d.label === "person").map((d) => {
+    const rgb = shirtColor(d.box);
+    return { box: d.box, rgb, team: teamByColor(rgb) };
+  });
+  data.persons = persons;
+  lastData = data;
   draw();
   if (!counting || rims.length < need()) return;
 
   const ball = chooseBall(data.detections.filter((d) => d.label === "sports ball"), tMs);
+  history.push({ t: tMs, ball, persons });
+  history = history.filter((f) => f.t >= tMs - HISTORY_MS);
   if (!ball) return;
   const bx = ball.x, by = ball.y;
 
@@ -216,7 +309,13 @@ async function processFrame(tMs, mine) {
       rim.lastMade = shot.t_ms;
       const when = source === "file" ? "detik " + (shot.t_ms / 1000).toFixed(1) : new Date().toLocaleTimeString("id-ID");
       const where = mode === "full" ? (i === 0 ? "ring kiri" : "ring kanan") + ", " : "";
-      addScore(teamOf(i), "AI, " + where + when + ", keyakinan " + Math.round(shot.confidence * 100) + "%");
+      // Tim: dari warna baju pencetak bila dikenali, selain itu dari pengaturan ring.
+      const shooter = $("byShirt").checked ? shooterBefore(shot.t_ms) : null;
+      const team = shooter && shooter.team ? shooter.team : teamOf(i);
+      const who = !$("byShirt").checked ? ""
+        : shooter && shooter.team ? ", pencetak baju " + NAME[team]
+        : shooter ? ", warna baju pencetak tidak dikenali" : ", pencetak tidak terlihat";
+      addScore(team, "AI, " + where + when + who + ", keyakinan " + Math.round(shot.confidence * 100) + "%");
     }
   }
 }
@@ -250,13 +349,26 @@ function draw() {
   ctx.font = Math.round(16 * unit) + "px system-ui, sans-serif";
   let balls = 0, people = 0;
   for (const d of lastData ? lastData.detections : []) {
-    if (d.label !== "person" && d.label !== "sports ball") continue;
-    d.label === "person" ? people++ : balls++;
+    if (d.label !== "sports ball") continue;
+    balls++;
     const [x1, y1, x2, y2] = d.box;
-    ctx.strokeStyle = d.label === "person" ? "#34c759" : "#ff9500";
+    ctx.strokeStyle = ctx.fillStyle = "#ff9500";
     ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.fillText((d.label === "person" ? "orang " : "bola ") + Math.round(d.confidence * 100) + "%", x1 + 2, Math.max(14, y1 - 5));
+    ctx.fillText("bola " + Math.round(d.confidence * 100) + "%", x1 + 2, Math.max(14, y1 - 5));
+  }
+  for (const p of lastData && lastData.persons ? lastData.persons : []) {
+    people++;
+    const [x1, y1, x2, y2] = p.box;
+    const color = !$("byShirt").checked ? "#34c759" : p.team ? $(p.team === "home" ? "colorHome" : "colorAway").value : "#aaaaaa";
+    ctx.strokeStyle = color;
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.fillStyle = "#000";
+    const label = $("byShirt").checked ? (p.team ? NAME[p.team] : "tim ?") : "orang";
+    const tw = ctx.measureText(label).width + 8, th = 20 * unit, ty = Math.max(0, y1 - th);
+    ctx.fillStyle = color === "#141414" ? "#555" : color;
+    ctx.fillRect(x1, ty, tw, th);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(label, x1 + 4, ty + th - 5 * unit);
   }
   for (const [i, r] of rims.entries()) {
     ctx.fillStyle = "#ffd60a"; // jejak bola, digambar relatif ke posisi ring sekarang
@@ -372,7 +484,30 @@ $("markRim").onclick = () => {
     : "Ring pertama: klik ujung kiri lalu kanan. Lalu ring kedua dengan cara yang sama.");
 };
 
+// "Ambil dari pemain": klik seorang pemain di gambar, warna bajunya jadi warna tim.
+let pickingTeam = null;
+for (const b of document.querySelectorAll(".pickShirt")) {
+  b.onclick = () => {
+    if (!lastData || !lastData.persons || !lastData.persons.length) return guide("Belum ada pemain terdeteksi di gambar.");
+    pickingTeam = b.dataset.team;
+    marking = null;
+    guide("Klik seorang pemain " + NAME[pickingTeam] + " di gambar.");
+  };
+}
+const toHex = (rgb) => "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+
 view.onclick = (e) => {
+  if (pickingTeam) {
+    const box = view.getBoundingClientRect();
+    const x = (e.clientX - box.left) * view.width / box.width, y = (e.clientY - box.top) * view.height / box.height;
+    const p = lastData.persons.find((q) => x >= q.box[0] && x <= q.box[2] && y >= q.box[1] && y <= q.box[3]);
+    if (!p || !p.rgb) return guide("Itu bukan pemain yang terdeteksi. Klik di dalam kotak pemain.");
+    $(pickingTeam === "home" ? "colorHome" : "colorAway").value = toHex(p.rgb);
+    guide("Warna " + NAME[pickingTeam] + " diambil dari baju pemain (" + toHex(p.rgb) + ").");
+    pickingTeam = null;
+    for (const q of lastData.persons) q.team = teamByColor(q.rgb);
+    return draw();
+  }
   if (!marking) return;
   const box = view.getBoundingClientRect();
   marking.push({
@@ -455,7 +590,8 @@ $("swap").onclick = () => {
 $("conf").oninput = () => { $("confValue").textContent = Number($("conf").value).toFixed(2); };
 
 api("/status").then((s) => {
-  $("status").textContent = (s.modelReady ? "Siap: " + s.model + " di " + s.device : "Bobot " + s.model + " belum ada") +
+  const where = s.gpu ? s.gpu + " (CUDA " + s.cuda + ", VRAM " + s.vramUsedMB + "/" + s.vramTotalMB + " MB)" : s.device + " (tanpa GPU)";
+  $("status").textContent = (s.modelReady ? "Siap: " + s.model + " di " + where : "Bobot " + s.model + " belum ada") +
     " · Ring: " + (s.rimModel ? "model " + s.rimModel : "deteksi warna oranye (belum ada model ring)");
 }).catch(() => { $("status").textContent = "Server tidak bisa dihubungi"; });
 </script>
