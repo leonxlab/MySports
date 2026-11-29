@@ -6,7 +6,7 @@ Set public/non-sensitive values sebagai Worker Variables dan kredensial sebagai 
 
 | Variabel | Kategori | Isi |
 | --- | --- | --- |
-| `CORS_ORIGINS` | Variable | Origin frontend yang diizinkan, dipisah koma; untuk production gunakan domain Worker |
+| `CORS_ORIGINS` | Variable | Origin frontend tambahan yang diizinkan, dipisah koma; `https://peluit.leonxlab.com` selalu diizinkan |
 | `SUPABASE_URL` | Variable | URL proyek Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret | Service-role key; backend saja, jangan pernah ke frontend |
 | `YOLO_SERVICE_KEY` | Secret | Kunci acak minimal 16 karakter, sama dengan konfigurasi yolo-service |

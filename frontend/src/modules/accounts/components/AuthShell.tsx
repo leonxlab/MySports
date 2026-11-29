@@ -28,11 +28,19 @@ const features: {
 function Brand() {
   return (
     <div className={styles.brand} aria-label="Peluit">
-      <span className={styles.brandMark} aria-hidden="true">
-        P
-      </span>
+      <img alt="" className={styles.brandMark} src="/brand/peluit-mark.png" />
       <span className={styles.brandWord}>ELUIT</span>
     </div>
+  );
+}
+
+function TeamCredit() {
+  return (
+    <p className={styles.teamCredit}>
+      Dibuat oleh tim <strong>sumpah easy banget</strong>
+      <br />
+      GDGOC ITB - Stack 2026
+    </p>
   );
 }
 
@@ -85,6 +93,7 @@ export function AuthShell({
             </li>
           ))}
         </ul>
+        <TeamCredit />
       </section>
 
       <section className={styles.formPanel} aria-label="Autentikasi">
@@ -97,6 +106,7 @@ export function AuthShell({
               dan pinjam lapangan atau alat.
             </p>
           ) : null}
+          <TeamCredit />
         </header>
         <div className={styles.formCard}>{children}</div>
       </section>

@@ -16,6 +16,21 @@ describe("server", () => {
     expect(res.json()).toEqual({ status: "ok" });
   });
 
+  it("allows API preflight requests from the production site", async () => {
+    const res = await app.inject({
+      method: "OPTIONS",
+      url: "/api/v1/community/threads?limit=25",
+      headers: {
+        origin: "https://peluit.leonxlab.com",
+        "access-control-request-method": "GET",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://peluit.leonxlab.com");
+  });
+
   it("nama modul unik dan sesuai folder", () => {
     const names = modules.map((m) => m.name);
     expect(new Set(names).size).toBe(names.length);
@@ -35,8 +50,13 @@ describe("server", () => {
   });
 
   it("endpoint login tanpa token menjawab 401", async () => {
-    const res = await app.inject({ method: "GET", url: "/api/v1/accounts/me" });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/v1/accounts/me",
+      headers: { origin: "https://peluit.leonxlab.com" },
+    });
     expect(res.statusCode).toBe(401);
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://peluit.leonxlab.com");
   });
 
   it("endpoint service menolak tanpa x-service-key", async () => {

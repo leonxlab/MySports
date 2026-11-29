@@ -8,11 +8,15 @@ import { modules } from "./modules";
 
 export async function buildApp(ctx: AppContext) {
   const app = new HonoApiApp();
+  const allowedOrigins = [
+    ...ctx.env.CORS_ORIGINS.split(",").map((origin) => origin.trim()),
+    "https://peluit.leonxlab.com",
+  ];
 
   app.use(
     "*",
     cors({
-      origin: ctx.env.CORS_ORIGINS.split(",").map((origin) => origin.trim()),
+      origin: [...new Set(allowedOrigins)],
       allowHeaders: ["Authorization", "Content-Type", "x-service-key"],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
