@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import {
   ChipFilter,
@@ -15,8 +16,21 @@ import { useMe } from "@/modules/accounts/components/SessionProvider";
 import { rupiah, SPORT_LABEL, useAction } from "@/modules/payments";
 import { SPORTS, type Sport, type VenueView } from "../types";
 import { venuesApi } from "../api";
+import mapStyles from "./VenueMapPicker.module.css";
 
 const DEFAULT_POS = { lat: -6.2, lng: 106.816 };
+const VENUE_MAP_HEIGHT = 280;
+const VenueMapPicker = dynamic(
+  () => import("./VenueMapPicker").then((module) => module.VenueMapPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <div className={mapStyles.placeholder} role="status" style={{ height: VENUE_MAP_HEIGHT }}>
+        Memuat peta…
+      </div>
+    ),
+  },
+);
 
 export function VenueSearch() {
   const { user, me } = useMe();
@@ -55,9 +69,7 @@ export function VenueSearch() {
         </Link>
       </RightPanel>
       <RightPanel title="Tips pencarian">
-        <p className={styles.muted}>
-          Gunakan lokasimu atau isi koordinat, lalu pilih cabang olahraga dan radius.
-        </p>
+        <p className={styles.muted}>Cari kabupaten/kota atau pilih titik langsung di peta, lalu atur radius.</p>
       </RightPanel>
       <RightPanel title="Peminjaman lapangan">
         <p className={styles.muted}>
@@ -77,49 +89,22 @@ export function VenueSearch() {
     if (result) setVenues(result);
   }
 
-  function useMyLocation() {
-    if (!navigator.geolocation) {
-      setError("Perangkat tidak mendukung lokasi. Isi koordinat secara manual.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setPos({ lat: position.coords.latitude, lng: position.coords.longitude });
-        setError(null);
-      },
-      (cause) => {
-        setError(
-          cause.code === cause.PERMISSION_DENIED
-            ? "Izin lokasi ditolak. Isi koordinat secara manual."
-            : "Lokasi tidak tersedia. Isi koordinat secara manual.",
-        );
-      },
-    );
-  }
-
   return (
     <FeedShell activeNav="venues" header={header} rightPanel={rightPanel}>
+      <div className={mapStyles.searchPicker}>
+        <VenueMapPicker
+          height={VENUE_MAP_HEIGHT}
+          onChange={(position) => {
+            setPos(position);
+            setError(null);
+          }}
+          radiusKm={radiusKm}
+          value={pos}
+        />
+      </div>
       <div className={styles.filters}>
         <label className={styles.filterField}>
-          Latitude
-          <input
-            type="number"
-            step="any"
-            value={pos.lat}
-            onChange={(event) => setPos({ ...pos, lat: Number(event.target.value) })}
-          />
-        </label>
-        <label className={styles.filterField}>
-          Longitude
-          <input
-            type="number"
-            step="any"
-            value={pos.lng}
-            onChange={(event) => setPos({ ...pos, lng: Number(event.target.value) })}
-          />
-        </label>
-        <label className={styles.filterField}>
-          Radius (km)
+          Radius pencarian
           <select value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))}>
             {[5, 10, 25, 50, 100].map((distance) => (
               <option key={distance} value={distance}>
@@ -128,19 +113,14 @@ export function VenueSearch() {
             ))}
           </select>
         </label>
-        <div className={styles.cardActions}>
-          <button className={styles.secondaryAction} onClick={useMyLocation} type="button">
-            Lokasi saya
-          </button>
-          <button
-            className={styles.primaryAction}
-            disabled={busy}
-            onClick={() => void search()}
-            type="button"
-          >
-            {busy ? "Mencari…" : "Cari lapangan"}
-          </button>
-        </div>
+        <button
+          className={styles.primaryAction}
+          disabled={busy}
+          onClick={() => void search()}
+          type="button"
+        >
+          {busy ? "Mencari…" : "Cari lapangan"}
+        </button>
       </div>
       {error ? (
         <p className={styles.error} role="alert">

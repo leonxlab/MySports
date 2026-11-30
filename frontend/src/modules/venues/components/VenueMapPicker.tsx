@@ -9,6 +9,7 @@ export interface VenueMapPickerProps {
   value: { lat: number; lng: number } | null;
   onChange: (position: { lat: number; lng: number }) => void;
   height?: number;
+  radiusKm?: number;
 }
 
 interface MapFocus {
@@ -24,7 +25,7 @@ interface NominatimResult {
 
 const DEFAULT_CENTER: L.LatLngExpression = [-6.3055, 107.1722];
 const NOMINATIM_NO_RESULT =
-  "Alamat tidak ditemukan. Coba kata kunci lain atau klik langsung di peta.";
+  "Lokasi tidak ditemukan. Coba kata kunci lain atau klik langsung di peta.";
 
 const markerIcon = L.divIcon({
   className: "",
@@ -33,10 +34,11 @@ const markerIcon = L.divIcon({
   iconAnchor: [19, 47],
 });
 
-export function VenueMapPicker({ value, onChange, height = 320 }: VenueMapPickerProps) {
+export function VenueMapPicker({ value, onChange, height = 320, radiusKm }: VenueMapPickerProps) {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const radiusRef = useRef<L.Circle | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const [query, setQuery] = useState("");
@@ -67,6 +69,7 @@ export function VenueMapPicker({ value, onChange, height = 320 }: VenueMapPicker
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
+      radiusRef.current = null;
     };
   }, []);
 
@@ -76,6 +79,8 @@ export function VenueMapPicker({ value, onChange, height = 320 }: VenueMapPicker
     if (!value) {
       markerRef.current?.remove();
       markerRef.current = null;
+      radiusRef.current?.remove();
+      radiusRef.current = null;
       return;
     }
 
@@ -91,14 +96,42 @@ export function VenueMapPicker({ value, onChange, height = 320 }: VenueMapPicker
       markerRef.current = marker;
     }
 
-    if (!map.getBounds().contains(point)) {
-      map.flyTo(point, map.getZoom(), { animate: true });
+    if (radiusKm === undefined) {
+      radiusRef.current?.remove();
+      radiusRef.current = null;
+      if (!map.getBounds().contains(point)) map.flyTo(point, map.getZoom(), { animate: true });
+      return;
     }
-  }, [value?.lat, value?.lng]);
+
+    if (radiusRef.current) {
+      radiusRef.current.setLatLng(point).setRadius(radiusKm * 1000);
+    } else {
+      radiusRef.current = L.circle(point, {
+        color: "#1687c9",
+        fillColor: "#1687c9",
+        fillOpacity: 0.12,
+        interactive: false,
+        radius: radiusKm * 1000,
+        weight: 2,
+      }).addTo(map);
+    }
+
+    const bounds = radiusRef.current.getBounds();
+    if (!map.getBounds().contains(bounds)) {
+      map.fitBounds(bounds.pad(0.15), { animate: true, maxZoom: Math.min(map.getZoom(), 14) });
+    }
+  }, [value?.lat, value?.lng, radiusKm]);
 
   useEffect(() => {
-    if (focus) mapRef.current?.flyTo([focus.lat, focus.lng], focus.zoom, { animate: true });
-  }, [focus]);
+    const map = mapRef.current;
+    if (!focus || !map) return;
+    if (radiusKm !== undefined) {
+      const bounds = L.circle([focus.lat, focus.lng], { radius: radiusKm * 1000 }).getBounds();
+      map.fitBounds(bounds.pad(0.15), { animate: true, maxZoom: Math.min(map.getZoom(), 14) });
+    } else {
+      map.flyTo([focus.lat, focus.lng], focus.zoom, { animate: true });
+    }
+  }, [focus, radiusKm]);
 
   async function searchAddress() {
     const searchTerm = query.trim();
@@ -192,7 +225,7 @@ export function VenueMapPicker({ value, onChange, height = 320 }: VenueMapPicker
         <input
           aria-label="Cari alamat atau nama tempat"
           className={styles.searchInput}
-          placeholder="Cari alamat atau nama tempat"
+          placeholder="Cari kabupaten/kota, alamat, atau nama tempat"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -227,7 +260,11 @@ export function VenueMapPicker({ value, onChange, height = 320 }: VenueMapPicker
         </button>
       </div>
 
-      <p className={styles.hint}>Klik peta untuk menandai titik, atau gunakan lokasimu saat ini.</p>
+      <p className={styles.hint}>
+        {radiusKm === undefined
+          ? "Klik peta untuk menandai titik, atau gunakan lokasimu saat ini."
+          : `Pilih kabupaten/kota atau titik peta. Lingkaran menunjukkan radius pencarian ${radiusKm} km.`}
+      </p>
       {searchError && (
         <p className={styles.error} role="alert">
           {searchError}
