@@ -12,6 +12,7 @@ import { ErrorNote, errorMessage, Loading, useAction } from "@/modules/payments"
 import type { Sport } from "@/modules/venues";
 import { devicesApi } from "../api";
 import { offlineQueue } from "../offlineQueue";
+import styles from "./CameraScreen.module.css";
 import type {
   Calibration,
   CalibrationPoint,
@@ -84,10 +85,12 @@ export function CameraScreen({
   sessionId,
   camera,
   onVideoPickerReady,
+  overlay,
 }: {
   sessionId: string;
   camera: CameraSide;
   onVideoPickerReady?: (open: (() => void) | null) => void;
+  overlay?: { clock: string; running: boolean; score: { home: number; away: number } };
 }) {
   const { session, error: sessionError, setSession } = useSessionLive(sessionId);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -392,7 +395,7 @@ export function CameraScreen({
   const layoutOptions = session.sport ? layoutsFor(session.sport) : [];
   return (
     <>
-      <div style={{ position: "relative", width: "100%" }}>
+      <div className={styles.stage}>
         <video
           key={sourceMode}
           ref={videoRef}
@@ -410,7 +413,7 @@ export function CameraScreen({
               setVideoDurationMs(Math.ceil(event.currentTarget.duration * 1000));
             }
           }}
-          style={{ display: "block", width: "100%", background: "#000", borderRadius: 8 }}
+          className={styles.preview}
         />
         {session.consentAt && needsCalibration && videoDimensions && (
           <svg
@@ -458,8 +461,20 @@ export function CameraScreen({
             ))}
           </svg>
         )}
+        {overlay && (
+          <>
+            <span className={`${styles.videoTag} ${overlay.running ? styles.liveTag : ""}`}>
+              {overlay.running ? "LIVE" : "PREVIEW"}
+            </span>
+            <span className={`${styles.videoTag} ${styles.clockTag}`}>{overlay.clock}</span>
+            <div className={styles.videoScore}>
+              <span>HOME {overlay.score.home}</span>
+              <span>AWAY {overlay.score.away}</span>
+            </div>
+          </>
+        )}
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
+      <div className={styles.toolbar}>
         <button
           type="button"
           onClick={() => {
@@ -471,7 +486,7 @@ export function CameraScreen({
           Kamera belakang
         </button>
         <button type="button" onClick={() => fileInputRef.current?.click()}>
-          {videoFile ? "Ganti video" : "Pilih video"}
+          {videoFile ? "Ganti video" : "Upload"}
         </button>
         <input
           ref={fileInputRef}
@@ -499,109 +514,129 @@ export function CameraScreen({
         {battery &&
           ` · Baterai ${Math.round(battery.level * 100)}%${battery.charging ? " (mengisi)" : ""}`}
       </p>
-      {uploadStatus && <p role="status">{uploadStatus}</p>}
       {sourceMode === "video" && videoFile && videoDurationMs === null && (
         <p role="status">Membaca informasi video…</p>
       )}
 
-      {!session.consentAt ? (
-        <section aria-label="Persetujuan pemain">
-          <p>
-            Semua pemain harus menyetujui sebelum direkam. Video hanya dipakai untuk deteksi lalu
-            dihapus.
-          </p>
-          <label>
-            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />{" "}
-            Pemain sudah menyetujui direkam
-          </label>{" "}
-          <button type="button" disabled={!agreed || consent.busy} onClick={giveConsent}>
-            Simpan persetujuan
-          </button>
-          <ErrorNote message={consent.error} />
-        </section>
-      ) : needsCalibration ? (
-        <section aria-label="Kalibrasi lapangan">
-          <h2>Kalibrasi kamera {camera === "home" ? "utama" : "kedua"}</h2>
-          <p>
-            Atur kamera agar lapangan terlihat, lalu ketuk empat sudut berurutan pada pratinjau.
-          </p>
-          {(session.sport === "badminton" || session.sport === "tennis") && (
-            <p>
-              Urutan sudut: dekat kiri, dekat kanan, jauh kanan, jauh kiri. Untuk tunggal, tandai
-              garis samping tunggal; untuk ganda, garis samping luar.
-            </p>
-          )}
-          {session.sport === "basketball" && (
-            <p>Setelah sudut lapangan, tandai dua ujung bibir depan ring.</p>
-          )}
-          {session.sport === "futsal" && (
-            <p>Setelah sudut lapangan, tandai empat sudut mulut gawang.</p>
-          )}
-          {session.sport && (
-            <label>
-              Mode lapangan{" "}
-              <select
-                value={activeLayout}
-                disabled={session.calibrationLayout !== null}
-                onChange={(event) => setCalibrationLayout(event.target.value as CourtLayout)}
-              >
-                {layoutOptions.map((layout) => (
-                  <option key={layout} value={layout}>
-                    {LAYOUT_LABEL[layout]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {session.sport && calibrationPoints.length < pointLabels.length ? (
-            <p>
-              Titik {calibrationPoints.length + 1}/{pointLabels.length}:{" "}
-              {pointLabels[calibrationPoints.length]}
-            </p>
-          ) : null}
-          {!videoDimensions && <p>Menyiapkan pratinjau kamera…</p>}
-          {videoDimensions && (
-            <p>
-              Resolusi acuan: {videoDimensions.width} × {videoDimensions.height}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={!calibrationPoints.length || calibrationAction.busy}
-            onClick={() => setCalibrationPoints((points) => points.slice(0, -1))}
-          >
-            Ulangi titik terakhir
-          </button>{" "}
-          <button
-            type="button"
-            disabled={
-              !session.sport ||
-              !videoDimensions ||
-              calibrationPoints.length !== pointLabels.length ||
-              calibrationAction.busy
-            }
-            onClick={saveCalibration}
-          >
-            Simpan kalibrasi
-          </button>
-          <ErrorNote message={calibrationAction.error} />
-        </section>
-      ) : recording ? (
-        <button type="button" onClick={stopRecording}>
-          Jeda deteksi
-        </button>
-      ) : sourceMode === "video" ? (
-        <button
-          type="button"
-          disabled={!videoFile || uploadingVideo || videoDurationMs === null}
-          onClick={uploadVideo}
+      {(!session.consentAt || needsCalibration) && (
+        <details
+          className={styles.workflow}
+          open={!session.consentAt || needsCalibration}
         >
-          {uploadingVideo ? "Mengunggah video…" : "Kirim video ke antrean YOLO"}
-        </button>
-      ) : (
-        <button type="button" disabled={!mimeType || !!cameraError} onClick={startRecording}>
-          Mulai deteksi
-        </button>
+          <summary>
+            {!session.consentAt ? "Persetujuan pemain diperlukan" : "Kalibrasi lapangan diperlukan"}
+          </summary>
+          {!session.consentAt ? (
+            <section aria-label="Persetujuan pemain">
+              <p>
+                Semua pemain harus menyetujui sebelum direkam. Video hanya dipakai untuk deteksi
+                lalu dihapus.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                />{" "}
+                Pemain sudah menyetujui direkam
+              </label>{" "}
+              <button type="button" disabled={!agreed || consent.busy} onClick={giveConsent}>
+                Simpan persetujuan
+              </button>
+              <ErrorNote message={consent.error} />
+            </section>
+          ) : (
+            <section aria-label="Kalibrasi lapangan">
+              <h2>Kalibrasi kamera {camera === "home" ? "utama" : "kedua"}</h2>
+              <p>
+                Atur kamera agar lapangan terlihat, lalu ketuk empat sudut berurutan pada pratinjau.
+              </p>
+              {(session.sport === "badminton" || session.sport === "tennis") && (
+                <p>
+                  Urutan sudut: dekat kiri, dekat kanan, jauh kanan, jauh kiri. Untuk tunggal,
+                  tandai garis samping tunggal; untuk ganda, garis samping luar.
+                </p>
+              )}
+              {session.sport === "basketball" && (
+                <p>Setelah sudut lapangan, tandai dua ujung bibir depan ring.</p>
+              )}
+              {session.sport === "futsal" && (
+                <p>Setelah sudut lapangan, tandai empat sudut mulut gawang.</p>
+              )}
+              {session.sport && (
+                <label>
+                  Mode lapangan{" "}
+                  <select
+                    value={activeLayout}
+                    disabled={session.calibrationLayout !== null}
+                    onChange={(event) => setCalibrationLayout(event.target.value as CourtLayout)}
+                  >
+                    {layoutOptions.map((layout) => (
+                      <option key={layout} value={layout}>
+                        {LAYOUT_LABEL[layout]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {session.sport && calibrationPoints.length < pointLabels.length ? (
+                <p>
+                  Titik {calibrationPoints.length + 1}/{pointLabels.length}:{" "}
+                  {pointLabels[calibrationPoints.length]}
+                </p>
+              ) : null}
+              {!videoDimensions && <p>Menyiapkan pratinjau kamera…</p>}
+              {videoDimensions && (
+                <p>
+                  Resolusi acuan: {videoDimensions.width} × {videoDimensions.height}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={!calibrationPoints.length || calibrationAction.busy}
+                onClick={() => setCalibrationPoints((points) => points.slice(0, -1))}
+              >
+                Ulangi titik terakhir
+              </button>{" "}
+              <button
+                type="button"
+                disabled={
+                  !session.sport ||
+                  !videoDimensions ||
+                  calibrationPoints.length !== pointLabels.length ||
+                  calibrationAction.busy
+                }
+                onClick={saveCalibration}
+              >
+                Simpan kalibrasi
+              </button>
+              <ErrorNote message={calibrationAction.error} />
+            </section>
+          )}
+        </details>
+      )}
+
+      {session.consentAt && !needsCalibration && (
+        <div className={styles.transmissionControls}>
+          {recording ? (
+            <button type="button" onClick={stopRecording}>
+              Akhiri siaran
+            </button>
+          ) : sourceMode === "video" ? (
+            <button
+              type="button"
+              disabled={!videoFile || uploadingVideo || videoDurationMs === null}
+              onClick={uploadVideo}
+            >
+              {uploadingVideo ? "Mengunggah…" : "Kirim video ke antrean YOLO"}
+            </button>
+          ) : (
+            <button type="button" disabled={!mimeType || !!cameraError} onClick={startRecording}>
+              Mulai siaran
+            </button>
+          )}
+          {uploadStatus && <p role="status">{uploadStatus}</p>}
+        </div>
       )}
     </>
   );

@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-// Impor langsung dari api.ts: index bracket mengimpor modul match (hindari impor melingkar).
+import { useEffect, useState } from "react";
 import { bracketApi } from "@/modules/bracket/api";
 import { ErrorNote, Loading, useLoad } from "@/modules/payments";
 import {
@@ -12,28 +11,50 @@ import {
   ScorerPicker,
   SuggestionQueue,
   useScoreboard,
+  type Scoreboard,
   type Team,
 } from "@/modules/scoring";
 import type { MatchView } from "../types";
+import styles from "./CoachScoringPanel.module.css";
 
-/** Bagian skor di control menu Coach. Komponen dan aturan skor milik modul scoring. */
-export function CoachScoringPanel({ match }: { match: MatchView }) {
-  const { board, error, loading, apply } = useScoreboard(match.id);
-  // Match manual (tanpa bracket) tidak punya daftar pemain: skor dicatat tanpa pencetak.
+/** Bagian skor live di controller Coach. Seluruh aksi tetap dihitung backend scoring. */
+export function CoachScoringPanel({
+  match,
+  clock,
+  resetSignal,
+  onBoardChange,
+}: {
+  match: MatchView;
+  clock: string;
+  resetSignal?: number;
+  onBoardChange?: (board: Scoreboard) => void;
+}) {
+  const { board, error, loading, apply, refresh } = useScoreboard(match.id);
   const players = useLoad(
-    async () => (match.bracketMatchId ? bracketApi.getMatchPlayers(match.bracketMatchId) : { home: [], away: [] }),
+    async () =>
+      match.bracketMatchId
+        ? bracketApi.getMatchPlayers(match.bracketMatchId)
+        : { home: [], away: [] },
     [match.bracketMatchId],
   );
   const [team, setTeam] = useState<Team>("home");
   const [scorerId, setScorerId] = useState<string | null>(null);
   const [foulNote, setFoulNote] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (board) onBoardChange?.(board);
+  }, [board, onBoardChange]);
+
+  useEffect(() => {
+    if (resetSignal) void refresh();
+  }, [refresh, resetSignal]);
+
   if (loading) return <Loading />;
   if (!board) return <ErrorNote message={error ?? "Papan skor tidak tersedia"} />;
 
   const home = players.data?.home ?? [];
   const away = players.data?.away ?? [];
-  const open = match.status !== "finished" && match.status !== "cancelled";
+  const open = match.status !== "finished" && match.status !== "cancelled" && !board.finished;
 
   function changeTeam(next: Team) {
     setTeam(next);
@@ -41,39 +62,86 @@ export function CoachScoringPanel({ match }: { match: MatchView }) {
   }
 
   return (
-    <>
+    <div className={styles.root} data-controller-score>
       <ErrorNote message={error} />
-      <ScoreboardView board={board} />
-      <ErrorNote message={players.error} />
-      {open && !board.finished && (
-        <>
-          <ScorerPicker
-            attacking={team}
-            home={home}
-            away={away}
-            value={scorerId}
-            onChange={setScorerId}
-            onAttackingChange={changeTeam}
-          />
-          <ManualActionPanel matchId={match.id} sport={match.sport} team={team} scorerId={scorerId} onScored={apply} />
-        </>
-      )}
-      {open && (
-        <>
-          {home.length + away.length > 0 && (
-            <FoulPanel
+      <div className={styles.scoreLine} aria-label="Skor langsung">
+        <div className={styles.team}>
+          <label className={team === "home" ? styles.selectedTeam : undefined}>
+            <input
+              type="radio"
+              name={`scoring-team-${match.id}`}
+              checked={team === "home"}
+              onChange={() => changeTeam("home")}
+            />
+            <span>Tuan rumah</span>
+          </label>
+          <strong aria-label="Skor tuan rumah">{board.score.home}</strong>
+          {open && (
+            <ManualActionPanel
+              compact
               matchId={match.id}
-              players={[...home, ...away]}
-              onAdded={() => setFoulNote("Pelanggaran tercatat.")}
+              sport={match.sport}
+              team="home"
+              scorerId={team === "home" ? scorerId : null}
+              onScored={apply}
             />
           )}
-          {foulNote && <p role="status">{foulNote}</p>}
-          <SuggestionQueue suggestions={board.suggestions} onChange={apply} />
-        </>
-      )}
-      <p>
+        </div>
+        <div className={styles.clock} aria-label="Waktu pertandingan">
+          <strong aria-hidden="true">:</strong>
+          <time>{clock}</time>
+        </div>
+        <div className={styles.team}>
+          <label className={team === "away" ? styles.selectedTeam : undefined}>
+            <input
+              type="radio"
+              name={`scoring-team-${match.id}`}
+              checked={team === "away"}
+              onChange={() => changeTeam("away")}
+            />
+            <span>Tamu</span>
+          </label>
+          <strong aria-label="Skor tamu">{board.score.away}</strong>
+          {open && (
+            <ManualActionPanel
+              compact
+              matchId={match.id}
+              sport={match.sport}
+              team="away"
+              scorerId={team === "away" ? scorerId : null}
+              onScored={apply}
+            />
+          )}
+        </div>
+      </div>
+      {board.finished && <p className={styles.finished}>Pertandingan selesai</p>}
+      <details className={styles.advanced}>
+        <summary>Riwayat dan kontrol skor</summary>
+        <ScoreboardView board={board} />
+        {players.error && <ErrorNote message={players.error} />}
+        {open && (
+          <>
+            <ScorerPicker
+              attacking={team}
+              home={home}
+              away={away}
+              value={scorerId}
+              onChange={setScorerId}
+              onAttackingChange={changeTeam}
+            />
+            {home.length + away.length > 0 && (
+              <FoulPanel
+                matchId={match.id}
+                players={[...home, ...away]}
+                onAdded={() => setFoulNote("Pelanggaran tercatat.")}
+              />
+            )}
+            {foulNote && <p role="status">{foulNote}</p>}
+            <SuggestionQueue suggestions={board.suggestions} onChange={apply} />
+          </>
+        )}
         <Link href={`/match/${match.id}/result`}>Lihat hasil dan statistik</Link>
-      </p>
-    </>
+      </details>
+    </div>
   );
 }

@@ -1,0 +1,50 @@
+.compact {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.buttons,
+.compactButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.compactButtons {
+  justify-content: center;
+  margin-top: 7px;
+}
+
+.compactButtons button {
+  min-width: 34px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid #244e78;
+  border-radius: 6px;
+  background: #10243a;
+  color: #58b8ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.compactButtons button:hover:not(:disabled) {
+  background: #173a5d;
+}
+
+.compactButtons button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

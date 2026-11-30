@@ -1,142 +1,283 @@
-.panel {
+.cameraPanel,
+.pairPanel {
   min-width: 0;
-  padding: clamp(16px, 3vw, 24px);
-  border: 1px solid #2a3442;
-  border-radius: 18px;
-  background: #151a22;
+  border: 1px solid #232c3a;
+  border-radius: 16px;
+  background: #111722;
   color: #e7edf5;
-  color-scheme: dark;
 }
 
-.heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+.cameraPanel {
+  grid-area: camera;
+  align-self: stretch;
+  padding: 16px;
 }
 
-.heading h2 {
+.cameraContent {
+  min-width: 0;
+}
+
+.cameraStage {
+  position: relative;
+  display: grid;
+  min-height: 220px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid #232c3a;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 30% 10%, #26402e, #0a120d 70%);
+}
+
+.cameraPlaceholder {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 440px);
+  padding: 28px 20px;
+  color: #aab6c5;
+  text-align: center;
+}
+
+.cameraPlaceholder strong {
+  color: #e7edf5;
+}
+
+.cameraPlaceholder p,
+.pairEmpty p {
   margin: 0;
-  font-size: clamp(19px, 2.5vw, 24px);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.eyebrow,
-.muted {
-  color: #9aa8b8;
+.cameraIcon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #303d4d;
+  border-radius: 50%;
+  color: #50b6ff;
+  font-size: 24px;
+}
+
+.primaryButton,
+.pairPanel button,
+.cameraPanel button {
+  min-height: 34px;
+  padding: 7px 13px;
+  border: 1px solid #2e465d;
+  border-radius: 8px;
+  background: #1b2b3c;
+  color: #d7efff;
   font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
 }
 
-.eyebrow {
-  margin: 0 0 4px;
-  letter-spacing: 0.1em;
+.primaryButton {
+  border-color: #1879bb;
+  background: #128ac9;
+  color: #fff;
 }
 
-.liveBadge {
+.cameraPanel button:disabled,
+.pairPanel button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cameraCaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 3px 2px;
+  color: #9aa8b8;
+  font-size: 11px;
+}
+
+.cameraCaption > span:first-child {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border: 1px solid #245e4b;
-  border-radius: 999px;
-  color: #a4f0ce;
-  font-size: 12px;
+  gap: 7px;
+  color: #d3dce6;
 }
 
-.liveBadge > span {
+.connectedDot,
+.waitingDot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #38d996;
+  background: #8793a2;
 }
 
-.description,
-.notice {
-  color: #aab6c5;
-  font-size: 14px;
+.connectedDot {
+  background: #21c983;
 }
 
-.pairCard {
+.pairPanel {
+  grid-area: pair;
+  align-self: start;
+  padding: 16px;
+}
+
+.pairHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin: 18px 0;
-  padding: 14px;
-  border: 1px solid #303d4d;
-  border-radius: 12px;
-  background: #10151c;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
-.pairCard > div {
+.pairHeading h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.pairHeading > span,
+.expires {
+  color: #9aa8b8;
+  font-size: 11px;
+}
+
+.pinCard {
   display: grid;
-  gap: 4px;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 10px;
+  border: 1px solid #232c3a;
+  border-radius: 12px;
+  background: #10293a;
+  text-align: center;
 }
 
-.pairCode {
-  font-size: clamp(24px, 5vw, 32px);
-  letter-spacing: 0.18em;
+.pinCard > span {
+  color: #91a7bc;
+  font-size: 10px;
 }
 
-.copyButton {
-  flex: 0 0 auto;
-  background: #263547;
+.pinCard > strong {
+  color: #47b6ff;
+  font-size: clamp(24px, 2.4vw, 32px);
+  letter-spacing: 0.19em;
+  line-height: 1.1;
+}
+
+.pinCard > button {
+  min-height: 28px;
+  padding: 4px 11px;
+  border-color: #27394b;
+  background: #1b2b3c;
+}
+
+.pinCard > p {
+  margin: 2px 0 0;
+  color: #aab6c5;
+  font-size: 11px;
+}
+
+.pinCard > code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #b6c8d9;
+  font-size: 10px;
 }
 
 .devices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 14px 0;
+  gap: 0;
+  margin: 9px 0 6px;
 }
 
 .device {
-  display: grid;
-  gap: 5px;
-  padding: 10px;
-  border: 1px solid #2b3542;
-  border-radius: 10px;
-  color: #b7c3d0;
-  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid #252d38;
+  color: #aab6c5;
+  font-size: 11px;
+}
+
+.device:last-child {
+  border-bottom: 0;
+}
+
+.device strong {
+  font-size: 11px;
 }
 
 .online {
-  color: #67e2a8;
+  color: #46d69b;
 }
 
 .offline {
-  color: #8d99a8;
+  color: #8793a2;
 }
 
-.camera {
+.expires {
+  display: block;
+  margin-top: 6px;
+}
+
+.pairEmpty {
   display: grid;
   gap: 10px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #2a3442;
+  color: #aab6c5;
 }
 
-.pairingLink {
-  overflow-wrap: anywhere;
-  color: #9aa8b8;
+.notice {
+  color: #aab6c5;
   font-size: 12px;
 }
 
-.pairingLink a {
-  color: #67c8ff;
+.cameraPanel :global(button) {
+  font-family: inherit;
 }
 
-@media (max-width: 560px) {
-  .heading {
-    flex-direction: column;
+.cameraPanel :global(section[aria-label="Persetujuan pemain"]),
+.cameraPanel :global(section[aria-label="Kalibrasi lapangan"]) {
+  margin-top: 10px;
+  padding: 11px;
+  border: 1px solid #29313c;
+  border-radius: 10px;
+  background: #10151c;
+  color: #aab6c5;
+  font-size: 12px;
+}
+
+.cameraPanel :global(section[aria-label="Persetujuan pemain"] h2),
+.cameraPanel :global(section[aria-label="Kalibrasi lapangan"] h2) {
+  margin: 0 0 7px;
+  color: #e7edf5;
+  font-size: 14px;
+}
+
+.cameraPanel :global(p) {
+  color: #aab6c5;
+  font-size: 11px;
+}
+
+.cameraPanel :global(select),
+.cameraPanel :global(input[type="checkbox"]) {
+  color-scheme: dark;
+}
+
+@media (max-width: 760px) {
+  .cameraPanel {
+    padding: 8px;
   }
 
-  .pairCard {
-    align-items: flex-start;
-    flex-direction: column;
+  .cameraStage {
+    min-height: 190px;
   }
 
-  .devices {
-    grid-template-columns: 1fr;
+  .cameraPlaceholder {
+    padding: 22px 14px;
+  }
+
+  .pairPanel {
+    padding: 12px;
   }
 }

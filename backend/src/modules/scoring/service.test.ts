@@ -81,6 +81,18 @@ describe("input manual", () => {
     expect(board.finished).toBe(true);
     expect(await code(svc.addScoreEvent(coach, MATCH, { kind: "goal", team: "away" }))).toBe("MATCH_FINISHED");
   });
+
+  it("reset skor menandai kejadian aktif voided dan menjaga audit", async () => {
+    const { svc, fake } = setup("basketball");
+    await svc.addScoreEvent(coach, MATCH, { kind: "basket_made", team: "home", points: 2 });
+    await svc.ingestSuggestedEvents([aiEvent("suggested-reset", "basket_made", {})]);
+
+    const board = await svc.resetScoreboard(coach, MATCH);
+    expect([board.score.home, board.score.away]).toEqual([0, 0]);
+    expect(board.suggestions).toHaveLength(0);
+    expect(fake.tables.score_events?.map((row) => row.status)).toEqual(["voided", "voided"]);
+    expect(await code(svc.resetScoreboard(otherCoach, MATCH))).toBe("FORBIDDEN");
+  });
 });
 
 describe("usulan AI", () => {

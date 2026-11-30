@@ -18,6 +18,9 @@ export const scoringApi = {
     apiClient.request<UserSportStats[]>("GET", "/scoring/users/:userId/stats", { params: { userId } }),
   /** Papan skor dan antrean usulan AI */
   getScoreboard: (matchId: string) => apiClient.request<Scoreboard>("GET", "/scoring/:matchId", { params: { matchId } }),
+  /** Reset papan skor dengan menandai semua kejadian aktif sebagai voided. */
+  resetScoreboard: (matchId: string) =>
+    apiClient.request<Scoreboard>("POST", "/scoring/:matchId/reset", { params: { matchId } }),
   /** Statistik match per pemain */
   getMatchStats: (matchId: string) =>
     apiClient.request<MatchStats>("GET", "/scoring/:matchId/stats", { params: { matchId } }),
