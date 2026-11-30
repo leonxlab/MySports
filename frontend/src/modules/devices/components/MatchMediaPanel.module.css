@@ -1,0 +1,142 @@
+.panel {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid #2a3442;
+  border-radius: 18px;
+  background: #151a22;
+  color: #e7edf5;
+  color-scheme: dark;
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: clamp(19px, 2.5vw, 24px);
+}
+
+.eyebrow,
+.muted {
+  color: #9aa8b8;
+  font-size: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  letter-spacing: 0.1em;
+}
+
+.liveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #245e4b;
+  border-radius: 999px;
+  color: #a4f0ce;
+  font-size: 12px;
+}
+
+.liveBadge > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38d996;
+}
+
+.description,
+.notice {
+  color: #aab6c5;
+  font-size: 14px;
+}
+
+.pairCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid #303d4d;
+  border-radius: 12px;
+  background: #10151c;
+}
+
+.pairCard > div {
+  display: grid;
+  gap: 4px;
+}
+
+.pairCode {
+  font-size: clamp(24px, 5vw, 32px);
+  letter-spacing: 0.18em;
+}
+
+.copyButton {
+  flex: 0 0 auto;
+  background: #263547;
+}
+
+.devices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.device {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #2b3542;
+  border-radius: 10px;
+  color: #b7c3d0;
+  font-size: 12px;
+}
+
+.online {
+  color: #67e2a8;
+}
+
+.offline {
+  color: #8d99a8;
+}
+
+.camera {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #2a3442;
+}
+
+.pairingLink {
+  overflow-wrap: anywhere;
+  color: #9aa8b8;
+  font-size: 12px;
+}
+
+.pairingLink a {
+  color: #67c8ff;
+}
+
+@media (max-width: 560px) {
+  .heading {
+    flex-direction: column;
+  }
+
+  .pairCard {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .devices {
+    grid-template-columns: 1fr;
+  }
+}

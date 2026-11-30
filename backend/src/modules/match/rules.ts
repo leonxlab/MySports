@@ -12,6 +12,11 @@ export interface BreakRule {
   seconds: number;
 }
 
+export interface PeriodSettings {
+  count: number;
+  durationMinutes: number;
+}
+
 export interface MatchSettings {
   mode: "singles" | "doubles" | "team";
   /** Durasi match atau ronde, menit. */
@@ -21,6 +26,8 @@ export interface MatchSettings {
   hydration: BreakRule;
   /** Jeda antar ronde, menit (dipakai bracket untuk menghitung jumlah ronde). */
   breakMinutes: number;
+  /** Babak/kuarter untuk pertandingan dengan periode permainan. */
+  periods?: PeriodSettings;
   /** Penimpa aturan skor (dikelola modul scoring). */
   rules?: Record<string, unknown>;
 }
@@ -30,11 +37,48 @@ export interface MatchSettings {
  * apa yang ada, bukan nilainya. Ganti di sini saja; tidak ada nilai bawaan lain di kode.
  */
 export const DEFAULT_SETTINGS: Record<Sport, MatchSettings> = {
-  basketball: { mode: "team", durationMinutes: 40, playersPerSide: 5, timeout: { count: 2, seconds: 60 }, hydration: { count: 1, seconds: 120 }, breakMinutes: 5 },
-  futsal: { mode: "team", durationMinutes: 40, playersPerSide: 5, timeout: { count: 1, seconds: 60 }, hydration: { count: 1, seconds: 120 }, breakMinutes: 5 },
-  badminton: { mode: "doubles", durationMinutes: 20, playersPerSide: 2, timeout: { count: 0, seconds: 0 }, hydration: { count: 1, seconds: 60 }, breakMinutes: 5 },
-  tennis: { mode: "singles", durationMinutes: 30, playersPerSide: 1, timeout: { count: 0, seconds: 0 }, hydration: { count: 1, seconds: 90 }, breakMinutes: 5 },
-  padel: { mode: "doubles", durationMinutes: 30, playersPerSide: 2, timeout: { count: 0, seconds: 0 }, hydration: { count: 1, seconds: 90 }, breakMinutes: 5 },
+  basketball: {
+    mode: "team",
+    durationMinutes: 40,
+    playersPerSide: 5,
+    timeout: { count: 2, seconds: 60 },
+    hydration: { count: 1, seconds: 120 },
+    breakMinutes: 5,
+    periods: { count: 4, durationMinutes: 10 },
+  },
+  futsal: {
+    mode: "team",
+    durationMinutes: 40,
+    playersPerSide: 5,
+    timeout: { count: 1, seconds: 60 },
+    hydration: { count: 1, seconds: 120 },
+    breakMinutes: 5,
+    periods: { count: 2, durationMinutes: 20 },
+  },
+  badminton: {
+    mode: "doubles",
+    durationMinutes: 20,
+    playersPerSide: 2,
+    timeout: { count: 0, seconds: 0 },
+    hydration: { count: 1, seconds: 60 },
+    breakMinutes: 5,
+  },
+  tennis: {
+    mode: "singles",
+    durationMinutes: 30,
+    playersPerSide: 1,
+    timeout: { count: 0, seconds: 0 },
+    hydration: { count: 1, seconds: 90 },
+    breakMinutes: 5,
+  },
+  padel: {
+    mode: "doubles",
+    durationMinutes: 30,
+    playersPerSide: 2,
+    timeout: { count: 0, seconds: 0 },
+    hydration: { count: 1, seconds: 90 },
+    breakMinutes: 5,
+  },
 };
 
 export interface Runtime {
@@ -52,7 +96,8 @@ export const initialRuntime = (): Runtime => ({
   pauseReason: null,
 });
 
-export type MatchAction = "start" | "pause" | "resume" | "finish" | "timeout" | "hydration" | "cancel";
+export type MatchAction =
+  "start" | "pause" | "resume" | "finish" | "timeout" | "hydration" | "cancel";
 
 export interface MatchState {
   status: MatchStatus;
@@ -74,7 +119,10 @@ export class MatchRuleError extends Error {
 /** Detik yang sudah berlalu sampai `now`, termasuk bagian yang sedang berjalan. */
 export function elapsedAt(state: MatchState, now: Date): number {
   if (state.status !== "running" || !state.runtime.resumedAt) return state.elapsedSeconds;
-  const extra = Math.max(0, Math.floor((now.getTime() - new Date(state.runtime.resumedAt).getTime()) / 1000));
+  const extra = Math.max(
+    0,
+    Math.floor((now.getTime() - new Date(state.runtime.resumedAt).getTime()) / 1000),
+  );
   return state.elapsedSeconds + extra;
 }
 
@@ -89,9 +137,17 @@ const allowed: Record<MatchAction, MatchStatus[]> = {
 };
 
 /** Terapkan satu aksi. Mengembalikan state baru, tidak mengubah yang lama. */
-export function applyAction(state: MatchState, action: MatchAction, settings: MatchSettings, now: Date): MatchState {
+export function applyAction(
+  state: MatchState,
+  action: MatchAction,
+  settings: MatchSettings,
+  now: Date,
+): MatchState {
   if (!allowed[action].includes(state.status)) {
-    throw new MatchRuleError("INVALID_TRANSITION", `Aksi ${action} tidak bisa dilakukan saat match ${state.status}`);
+    throw new MatchRuleError(
+      "INVALID_TRANSITION",
+      `Aksi ${action} tidak bisa dilakukan saat match ${state.status}`,
+    );
   }
   const iso = now.toISOString();
   const elapsed = elapsedAt(state, now);
@@ -105,9 +161,18 @@ export function applyAction(state: MatchState, action: MatchAction, settings: Ma
 
   switch (action) {
     case "start":
-      return { ...state, status: "running", startedAt: iso, runtime: { ...runtime, resumedAt: iso, pauseReason: null } };
+      return {
+        ...state,
+        status: "running",
+        startedAt: iso,
+        runtime: { ...runtime, resumedAt: iso, pauseReason: null },
+      };
     case "resume":
-      return { ...state, status: "running", runtime: { ...runtime, resumedAt: iso, pauseReason: null } };
+      return {
+        ...state,
+        status: "running",
+        runtime: { ...runtime, resumedAt: iso, pauseReason: null },
+      };
     case "pause":
       return stop("paused", "manual");
     case "timeout":
@@ -141,6 +206,7 @@ export function patchSettings(base: MatchSettings, overrides: SettingsPatch = {}
     ...overrides,
     timeout: { ...base.timeout, ...overrides.timeout },
     hydration: { ...base.hydration, ...overrides.hydration },
+    periods: overrides.periods ?? base.periods,
   };
 }
 

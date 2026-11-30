@@ -50,6 +50,15 @@ export function MatchPanel({
   seconds: number;
 }) {
   const total = match.settings.durationMinutes * 60;
+  const period = match.settings.periods;
+  const periodSeconds = period ? period.durationMinutes * 60 : 0;
+  const activePeriod = period ? Math.min(period.count, Math.floor(seconds / periodSeconds) + 1) : 0;
+  const periodRemaining = period
+    ? seconds >= period.count * periodSeconds
+      ? 0
+      : periodSeconds - (seconds % periodSeconds)
+    : 0;
+  const periodLabel = match.sport === "basketball" ? "Kuarter" : "Babak";
   return (
     <section className={focusStyles.matchCard}>
       <div className={focusStyles.muted}>
@@ -59,8 +68,13 @@ export function MatchPanel({
           : ""}
       </div>
       <div className={focusStyles.matchClock} aria-live="off">
-        {formatDuration(seconds)}
+        {period ? formatDuration(periodRemaining) : formatDuration(seconds)}
       </div>
+      {period && (
+        <div className={focusStyles.muted}>
+          {periodLabel} {activePeriod}/{period.count} · {period.durationMinutes} menit per periode
+        </div>
+      )}
       <div className={focusStyles.muted}>
         Durasi pertandingan {match.settings.durationMinutes} menit
         {seconds > total && match.status !== "finished" ? " · melewati waktu" : ""}

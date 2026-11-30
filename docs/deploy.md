@@ -88,6 +88,10 @@ Wrangler akan deploy Worker `peluit-web`, binding Durable Object realtime, dan f
 
 OpenNext memperingatkan bahwa build di Windows/PowerShell belum sepenuhnya didukung; gunakan WSL jika build lokal gagal atau tidak konsisten. Wrangler juga memperingatkan bahwa binding Durable Object internal tidak tersedia pada local preview ini, jadi preview lokal bukan bukti realtime production berfungsi. Uji WebSocket pada staging Cloudflare sebelum go-live.
 
+`frontend/next.config.mjs` menetapkan `outputFileTracingRoot` ke folder aplikasi agar struktur `.next/standalone` cocok dengan package root OpenNext (`frontend/package-lock.json`). Jangan mengubah tracing root ke folder induk repository tanpa menyesuaikan konfigurasi OpenNext; hal itu membuat build mencari `pages-manifest.json` pada lokasi yang berbeda.
+
+Node.js 22 dapat menampilkan `[DEP0040]` dari dependency transitif `cloudflare → node-fetch → whatwg-url`; ini peringatan deprecation upstream dan tidak menggagalkan build. Verifikasi Durable Object dengan `npx wrangler deploy --dry-run`: hasil yang benar mencantumkan `env.REALTIME (RealtimeDurableObject)`. Peringatan saat Next.js local build saja bukan bukti bahwa class export hilang.
+
 ## YOLO pada host GPU
 
 YOLO tetap di mesin GPU dan berkomunikasi keluar; Cloudflare tidak menghubungkan langsung ke localhost GPU. Di `yolo-service/.env`, isi:
