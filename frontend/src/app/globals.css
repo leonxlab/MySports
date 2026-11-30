@@ -22,9 +22,15 @@
   box-sizing: border-box;
 }
 
+html {
+  background: #0d1117;
+  overscroll-behavior-y: none;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  overscroll-behavior-y: none;
   background: linear-gradient(180deg, #eaf5ff 0, var(--color-canvas) 360px);
   color: var(--color-text);
   line-height: 1.5;
@@ -66,11 +72,23 @@ input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
   max-width: 100%;
-  border: 1px solid var(--color-border);
+  border: 1px solid #242b35;
   border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: #151a22;
+  color: #e7edf5;
+  color-scheme: dark;
   padding: 9px 10px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8d99a8;
+}
+
+html:has([data-app-chrome="true"]),
+body:has([data-app-chrome="true"]) {
+  background: #0d1117;
+  overscroll-behavior-y: none;
 }
 
 input[type="checkbox"],

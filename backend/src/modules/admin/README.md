@@ -12,13 +12,13 @@ Dasbor ringkasan dan audit log tindakan admin. Layar persetujuan, biaya, moderas
 
 ## Endpoint
 
-Endpoint ringkasan hanya menghitung laporan komunitas secara langsung. Integrasi hitungan modul
-role-requests, venues, dan level menunggu API pemilik modul tersedia; nilai tersebut saat ini `0`.
+Ringkasan mengambil jumlah pengajuan role, venue, verifikasi profil, dan laporan komunitas dari API
+modul pemiliknya. Hitungan flag anti-cheat belum tersedia.
 
-| Method | Path         | Fungsi                                                               | Akses |
-| ------ | ------------ | -------------------------------------------------------------------- | ----- |
-| GET    | `/overview`  | Jumlah pengajuan, lapangan, dan laporan yang menunggu                | admin |
-| GET    | `/audit-log` | Log tindakan admin dengan filter admin/tanggal dan cursor pagination | admin |
+| Method | Path         | Fungsi                                                                 | Akses |
+| ------ | ------------ | ---------------------------------------------------------------------- | ----- |
+| GET    | `/overview`  | Jumlah pengajuan role, lapangan, verifikasi, dan laporan yang menunggu | admin |
+| GET    | `/audit-log` | Log tindakan admin dengan filter admin/tanggal dan cursor pagination   | admin |
 
 ## Checklist
 
@@ -27,7 +27,8 @@ role-requests, venues, dan level menunggu API pemilik modul tersedia; nilai ters
 - [x] `routes.ts` dan pemeriksaan akses admin
 - [x] Frontend dasbor dan audit log
 - [ ] Tes service, pagination, dan pencatatan audit
-- [ ] Integrasi ringkasan role-requests, venues, dan anti-cheat saat API tersedia
+- [x] Integrasi ringkasan role-requests, venues, verifikasi, dan laporan komunitas
+- [ ] Integrasi hitungan flag anti-cheat
 
 Audit log mencatat endpoint ber-role yang berhasil mengubah data melalui hook auth. Permintaan
 GET dan permintaan gagal tidak dicatat.

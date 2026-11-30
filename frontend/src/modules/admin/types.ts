@@ -1,6 +1,7 @@
 export interface AdminOverview {
   pending_role_requests: number;
   pending_venues: number;
+  pending_verifications: number;
   open_content_reports: number;
   open_anti_cheat_flags: number;
 }

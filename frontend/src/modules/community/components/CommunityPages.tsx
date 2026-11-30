@@ -596,6 +596,7 @@ export function CommunityThreadPage() {
   const [thread, setThread] = useState<ThreadDetail | null>(null);
   const [body, setBody] = useState("");
   const [media, setMedia] = useState<CommunityMedia[]>([]);
+  const [showAllReplies, setShowAllReplies] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -633,6 +634,7 @@ export function CommunityThreadPage() {
       await communityApi.addPost(id, { body, media });
       setBody("");
       setMedia([]);
+      setShowAllReplies(false);
       await loadThread();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Balasan gagal dikirim.");
@@ -688,7 +690,7 @@ export function CommunityThreadPage() {
       </PostCard>
       <section aria-labelledby="replies" className={pageStyles.section}>
         <h2 id="replies">Balasan ({thread.posts.length})</h2>
-        {thread.posts.map((post: CommunityPost) => (
+        {thread.posts.slice(showAllReplies ? 0 : -3).map((post: CommunityPost) => (
           <PostCard
             authorName={post.author?.display_name ?? "Pemain"}
             body={post.body}
@@ -699,6 +701,17 @@ export function CommunityThreadPage() {
             {user ? <ReportForm targetId={post.id} targetType="post" /> : null}
           </PostCard>
         ))}
+        {thread.posts.length > 3 ? (
+          <button
+            className={pageStyles.secondaryAction}
+            onClick={() => setShowAllReplies((visible) => !visible)}
+            type="button"
+          >
+            {showAllReplies
+              ? "Sembunyikan balasan lama"
+              : `Tampilkan ${thread.posts.length - 3} balasan lainnya`}
+          </button>
+        ) : null}
         {user ? (
           <form onSubmit={submitPost} style={styles.panel}>
             <label style={styles.field}>
@@ -780,6 +793,27 @@ export function CommunityReportsPage() {
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Laporan gagal ditindak.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  async function toggleAuthorBan(report: CommunityReport) {
+    const author = report.target?.author;
+    if (!author || savingId) return;
+    setError(null);
+    setSavingId(report.id);
+    try {
+      if (author.community_banned) {
+        await communityApi.unbanUser(author.id);
+      } else {
+        const reason = window.prompt(`Alasan ban permanen untuk ${author.display_name}:`);
+        if (!reason?.trim()) return;
+        await communityApi.banUser(author.id, { reason: reason.trim() });
+      }
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Status ban gagal diperbarui.");
     } finally {
       setSavingId(null);
     }
@@ -878,6 +912,15 @@ export function CommunityReportsPage() {
               >
                 Tolak laporan
               </button>
+              {report.target ? (
+                <button
+                  disabled={savingId === report.id}
+                  onClick={() => void toggleAuthorBan(report)}
+                  type="button"
+                >
+                  {report.target.author.community_banned ? "Buka ban penulis" : "Ban penulis"}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </PostCard>

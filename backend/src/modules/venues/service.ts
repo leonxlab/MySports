@@ -1,6 +1,7 @@
 import type { AppContext } from "../../core/context";
 import { AppError, forbidden, notFound } from "../../core/errors";
 import type { AuthUser } from "../../core/roles";
+import { createNotificationsApi } from "../notifications";
 import { findOverlap, slotsCovering, type SlotLike } from "./slots";
 import type {
   AddCourtInput,
@@ -47,6 +48,7 @@ const point = (lat: number, lng: number) => `SRID=4326;POINT(${lng} ${lat})`;
  */
 export function createVenuesService(ctx: AppContext) {
   const db = ctx.supabase;
+  const notifications = createNotificationsApi(ctx);
 
   const toCourt = (c: Record<string, unknown>): CourtView => ({
     id: c.id as string,
@@ -104,6 +106,12 @@ export function createVenuesService(ctx: AppContext) {
   }
 
   async function setVenueStatus(id: string, status: VenueStatus) {
+    const { data: venue, error: ownerError } = await db
+      .from("venues")
+      .select("owner_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (ownerError) throw ownerError;
     const { data, error } = await db
       .from("venues")
       .update({ status })
@@ -113,6 +121,18 @@ export function createVenuesService(ctx: AppContext) {
       .maybeSingle();
     if (error) throw error;
     if (!data) throw new AppError(409, "VENUE_NOT_PENDING", "Lapangan tidak ada atau sudah diputuskan");
+    if (venue?.owner_id) {
+      await notifications.create({
+        user_id: venue.owner_id,
+        kind: "application",
+        title: status === "approved" ? "Lapangan disetujui" : "Pengajuan lapangan ditolak",
+        body:
+          status === "approved"
+            ? "Lapangan yang kamu ajukan telah disetujui."
+            : "Pengajuan lapangan kamu ditolak.",
+        href: "/owner/venues",
+      });
+    }
     return { id, status };
   }
 
@@ -149,6 +169,12 @@ export function createVenuesService(ctx: AppContext) {
         .select("id")
         .single();
       if (error) throw error;
+      await notifications.notifyAdmins({
+        kind: "application",
+        title: "Pengajuan lapangan baru",
+        body: "Ada lapangan baru yang perlu ditinjau.",
+        href: "/admin/approvals/venues",
+      });
       return { id: data.id as string, status: "pending" as const };
     },
 

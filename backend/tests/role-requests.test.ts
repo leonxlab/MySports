@@ -11,6 +11,7 @@ function createFixture() {
     profiles: [{ id: applicantId, display_name: "Pemain", photo_path: null }],
     user_roles: [{ user_id: applicantId, role: "user" }],
     role_requests: [],
+    notifications: [],
   };
 
   const supabase = {

@@ -1,21 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FeedShell, RightPanel } from "./FeedShell";
 import componentStyles from "./FeedComponents.module.css";
 import styles from "./FeedPage.module.css";
-import { sampleNotifications } from "@/modules/feed/sampleData";
+import { notificationsApi } from "@/modules/notifications/api";
+import type { NotificationItem, NotificationKind, NotificationPage } from "@/modules/notifications/types";
 
 const icons = {
-  balasan: "↩",
-  suka: "♡",
+  reply: "↩",
+  like: "♡",
   "open-play": "◉",
-  lapangan: "⌂",
-} as const;
+  venue: "⌂",
+  equipment: "⌁",
+  application: "✓",
+  system: "•",
+} satisfies Record<NotificationKind, string>;
 
 export function NotificationsPage() {
-  const [notifications, setNotifications] = useState(sampleNotifications);
-  const unreadCount = notifications.filter((notification) => notification.unread).length;
+  const router = useRouter();
+  const [page, setPage] = useState<NotificationPage>({ items: [], next_cursor: null });
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [markingId, setMarkingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const unreadCount = page.items.filter((notification) => notification.unread).length;
+
+  useEffect(() => {
+    let active = true;
+    notificationsApi
+      .list()
+      .then((result) => {
+        if (active) setPage(result);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Notifikasi gagal dimuat.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const header = (
     <div className={styles.headerInner}>
       <h1 className={styles.pageTitle}>Notifikasi</h1>
@@ -27,40 +56,109 @@ export function NotificationsPage() {
     </RightPanel>
   );
 
-  function markRead(id: string) {
-    setNotifications((current) =>
-      current.map((notification) =>
-        notification.id === id ? { ...notification, unread: false } : notification,
-      ),
-    );
+  async function markRead(notification: NotificationItem) {
+    setError(null);
+    if (notification.unread) {
+      setMarkingId(notification.id);
+      try {
+        await notificationsApi.markRead(notification.id);
+        setPage((current) => ({
+          ...current,
+          items: current.items.map((item) =>
+            item.id === notification.id
+              ? { ...item, unread: false, read_at: new Date().toISOString() }
+              : item,
+          ),
+        }));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Status notifikasi gagal diperbarui.");
+        return;
+      } finally {
+        setMarkingId(null);
+      }
+    }
+    router.push(notification.href);
+  }
+
+  async function markAllRead() {
+    setError(null);
+    try {
+      await notificationsApi.markAllRead();
+      const readAt = new Date().toISOString();
+      setPage((current) => ({
+        ...current,
+        items: current.items.map((item) => ({ ...item, unread: false, read_at: readAt })),
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Notifikasi gagal ditandai dibaca.");
+    }
+  }
+
+  async function loadMore() {
+    if (!page.next_cursor || loadingMore) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const next = await notificationsApi.list({ cursor: page.next_cursor });
+      setPage((current) => ({
+        ...next,
+        items: [...current.items, ...next.items],
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Notifikasi berikutnya gagal dimuat.");
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   return (
     <FeedShell activeNav="notifications" header={header} rightPanel={rightPanel}>
-      <p className={styles.inlineMessage} role="note">
-        Data contoh: notifikasi belum memiliki endpoint. Status baca hanya tersimpan di pratinjau
-        ini.
-      </p>
-      {notifications.map((notification) => (
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      {loading ? <p role="status">Memuat notifikasi...</p> : null}
+      {!loading && page.items.length === 0 ? (
+        <p className={styles.inlineMessage}>Belum ada notifikasi.</p>
+      ) : null}
+      {unreadCount ? (
+        <button className={styles.secondaryAction} onClick={() => void markAllRead()} type="button">
+          Tandai semua dibaca
+        </button>
+      ) : null}
+      {page.items.map((notification) => (
         <button
-          aria-label={`${notification.unread ? "Tandai sudah dibaca: " : ""}${notification.text}`}
+          aria-label={`${notification.unread ? "Tandai sudah dibaca: " : ""}${notification.title}`}
           className={`${componentStyles.notificationRow}${notification.unread ? ` ${componentStyles.unread}` : ""}`}
           key={notification.id}
-          onClick={() => markRead(notification.id)}
+          onClick={() => void markRead(notification)}
+          disabled={markingId === notification.id}
           type="button"
         >
           <span aria-hidden="true" className={componentStyles.notificationIcon}>
-            {icons[notification.kind]}
+            {icons[notification.kind] ?? icons.system}
           </span>
           <span className={componentStyles.notificationText}>
-            <span>{notification.text}</span>
-            <time>{notification.time}</time>
+            <strong>{notification.title}</strong>
+            <span>{notification.body}</span>
+            <time>{new Date(notification.created_at).toLocaleString("id-ID")}</time>
           </span>
           {notification.unread ? (
             <span aria-label="Belum dibaca" className={componentStyles.unreadDot} />
           ) : null}
         </button>
       ))}
+      {page.next_cursor ? (
+        <button
+          className={styles.secondaryAction}
+          disabled={loadingMore}
+          onClick={() => void loadMore()}
+          type="button"
+        >
+          {loadingMore ? "Memuat..." : "Muat lebih banyak"}
+        </button>
+      ) : null}
     </FeedShell>
   );
 }

@@ -1,16 +1,23 @@
-import { apiClient, type RequestOptions } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import type { CreateEquipmentInput, EquipmentItem, EquipmentRequestInput } from "./types";
 
-// Panggilan API modul equipment. Daftar endpoint: backend/src/modules/equipment/README.md
-// TODO: ganti tipe opts dan T dengan tipe spesifik di types.ts saat endpoint jadi.
 export const equipmentApi = {
-  /** Cari alat terdekat (rekomendasi alat milik Coach lebih dulu) */
-  searchEquipment: <T = unknown>(opts?: RequestOptions) => apiClient.request<T>("GET", "/equipment", opts),
-  /** Detail alat */
-  getEquipment: <T = unknown>(opts?: RequestOptions) => apiClient.request<T>("GET", "/equipment/:id", opts),
-  /** Daftarkan alat untuk disewakan */
-  listEquipment: <T = unknown>(opts?: RequestOptions) => apiClient.request<T>("POST", "/equipment", opts),
-  /** Ubah data alat */
-  updateEquipment: <T = unknown>(opts?: RequestOptions) => apiClient.request<T>("PATCH", "/equipment/:id", opts),
-  /** Sewa alat */
-  rentEquipment: <T = unknown>(opts?: RequestOptions) => apiClient.request<T>("POST", "/equipment/:id/rent", opts),
+  searchEquipment: (query: { kind?: string; sport?: string; mine?: boolean; limit?: number } = {}) =>
+    apiClient.request<EquipmentItem[]>("GET", "/equipment", { query }),
+  getEquipment: (id: string) =>
+    apiClient.request<EquipmentItem>("GET", "/equipment/:id", { params: { id } }),
+  createEquipment: (input: CreateEquipmentInput) =>
+    apiClient.request<EquipmentItem>("POST", "/equipment", { body: input }),
+  updateEquipment: (id: string, input: Partial<CreateEquipmentInput> & { active?: boolean }) =>
+    apiClient.request<EquipmentItem>("PATCH", "/equipment/:id", {
+      params: { id },
+      body: input,
+    }),
+  rentEquipment: (id: string, input: EquipmentRequestInput) =>
+    apiClient.request("POST", "/equipment/:id/rent", { params: { id }, body: input }),
+  reviewRequest: (id: string, requestId: string, status: "approved" | "rejected") =>
+    apiClient.request("PATCH", "/equipment/:id/requests/:requestId", {
+      params: { id, requestId },
+      body: { status },
+    }),
 };

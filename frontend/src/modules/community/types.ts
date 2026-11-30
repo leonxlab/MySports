@@ -14,6 +14,7 @@ export interface CommunityAuthor {
   display_name: string;
   photo_path: string | null;
   level: number;
+  community_banned?: boolean;
 }
 
 export interface CommunityThread {

@@ -1,6 +1,7 @@
 import { createAccountsApi } from "../accounts";
 import type { AppContext } from "../../core/context";
 import { AppError, notFound } from "../../core/errors";
+import { createNotificationsApi } from "../notifications";
 import type {
   CoachRequestInput,
   ListRequestsInput,
@@ -34,6 +35,7 @@ function encodeCursor(value: { id: string; created_at: string }) {
 export function createRoleRequestsService(ctx: AppContext) {
   const supabase = ctx.supabase;
   const accounts = createAccountsApi(ctx);
+  const notifications = createNotificationsApi(ctx);
 
   async function submit(
     userId: string,
@@ -81,6 +83,12 @@ export function createRoleRequestsService(ctx: AppContext) {
       }
       throw error;
     }
+    await notifications.notifyAdmins({
+      kind: "application",
+      title: "Pengajuan role baru",
+      body: `Ada pengajuan ${role === "coach" ? "Coach" : "Owner Lapangan"} yang perlu ditinjau.`,
+      href: "/admin/approvals/roles",
+    });
     return data;
   }
 
@@ -200,9 +208,9 @@ export function createRoleRequestsService(ctx: AppContext) {
         throw new AppError(409, "REQUEST_ALREADY_REVIEWED", "Pengajuan sudah diproses");
       }
       const updated = await transitionPending(id, "approved", reviewerId);
+      let roles: Awaited<ReturnType<typeof accounts.getRoles>>;
       try {
-        const roles = await accounts.grantRole(before.user_id, before.requested_role, reviewerId);
-        return { ...updated, roles };
+        roles = await accounts.grantRole(before.user_id, before.requested_role, reviewerId);
       } catch (grantError) {
         let currentRoles;
         try {
@@ -215,28 +223,45 @@ export function createRoleRequestsService(ctx: AppContext) {
           );
         }
         if (currentRoles.includes(before.requested_role)) {
-          return { ...updated, roles: currentRoles };
+          roles = currentRoles;
+        } else {
+          const { error: rollbackError } = await supabase
+            .from("role_requests")
+            .update({ status: "pending", reviewed_by: null, reviewed_at: null })
+            .eq("id", id)
+            .eq("status", "approved")
+            .eq("reviewed_by", reviewerId);
+          if (rollbackError) {
+            throw new AppError(
+              500,
+              "ROLE_GRANT_ROLLBACK_FAILED",
+              "Role gagal diberikan dan status pengajuan tidak dapat dipulihkan",
+            );
+          }
+          throw grantError;
         }
-
-        const { error: rollbackError } = await supabase
-          .from("role_requests")
-          .update({ status: "pending", reviewed_by: null, reviewed_at: null })
-          .eq("id", id)
-          .eq("status", "approved")
-          .eq("reviewed_by", reviewerId);
-        if (rollbackError) {
-          throw new AppError(
-            500,
-            "ROLE_GRANT_ROLLBACK_FAILED",
-            "Role gagal diberikan dan status pengajuan tidak dapat dipulihkan",
-          );
-        }
-        throw grantError;
       }
+      await notifications.create({
+        user_id: before.user_id,
+        kind: "application",
+        title: "Pengajuan role disetujui",
+        body: `Pengajuan ${before.requested_role === "coach" ? "Coach" : "Owner Lapangan"} kamu telah disetujui.`,
+        href: "/apply/status",
+      });
+      return { ...updated, roles };
     },
 
-    reject(id: string, reviewerId: string, input: RejectRequestInput) {
-      return transitionPending(id, "rejected", reviewerId, input.reason);
+    async reject(id: string, reviewerId: string, input: RejectRequestInput) {
+      const request = await getRequest(id);
+      const updated = await transitionPending(id, "rejected", reviewerId, input.reason);
+      await notifications.create({
+        user_id: request.user_id,
+        kind: "application",
+        title: "Pengajuan role ditolak",
+        body: `Pengajuan ${request.requested_role === "coach" ? "Coach" : "Owner Lapangan"} kamu ditolak.`,
+        href: "/apply/status",
+      });
+      return updated;
     },
 
     async countPending() {

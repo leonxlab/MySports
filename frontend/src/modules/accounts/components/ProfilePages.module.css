@@ -1,0 +1,284 @@
+.profile {
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--feed-text);
+}
+
+.hero {
+  border-bottom: 1px solid var(--feed-border);
+}
+
+.banner {
+  position: relative;
+  height: 170px;
+  overflow: hidden;
+  background: linear-gradient(
+      90deg,
+      transparent 49.8%,
+      rgb(255 255 255 / 22%) 50%,
+      transparent 50.2%
+    ),
+    linear-gradient(0deg, transparent 24%, rgb(255 255 255 / 20%) 24.5%, transparent 25%),
+    linear-gradient(0deg, transparent 74%, rgb(255 255 255 / 20%) 74.5%, transparent 75%),
+    radial-gradient(
+      circle at center,
+      transparent 0 42px,
+      rgb(255 255 255 / 22%) 43px 44px,
+      transparent 45px
+    ),
+    linear-gradient(135deg, #39aef0, #1675bb);
+}
+
+.banner::before,
+.banner::after {
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  width: 10%;
+  border: 1px solid rgb(255 255 255 / 24%);
+  content: "";
+}
+
+.banner::before {
+  left: 7%;
+  border-left: 0;
+}
+
+.banner::after {
+  right: 7%;
+  border-right: 0;
+}
+
+.heroBody {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+
+.avatar {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  width: 86px;
+  height: 86px;
+  margin-top: -43px;
+  overflow: hidden;
+  border: 3px solid var(--feed-bg);
+  border-radius: 50%;
+  background: #0f9f88;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 800;
+  object-fit: cover;
+}
+
+.identity {
+  min-width: 0;
+  grid-column: 1;
+}
+
+.identity h1 {
+  overflow-wrap: anywhere;
+  margin: 4px 0 8px;
+  font-size: 22px;
+}
+
+.roleRow,
+.actions,
+.sectionHeader,
+.achievementGrid,
+.experienceCard,
+.completionList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.role,
+.level,
+.verified {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 3px 10px;
+  border: 1px solid var(--feed-border);
+  border-radius: 999px;
+  background: var(--feed-panel);
+  color: var(--feed-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.level {
+  border-color: transparent;
+  background: #123247;
+  color: var(--feed-accent);
+}
+
+.verified {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #fff;
+}
+
+.actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-content: flex-end;
+  align-self: center;
+}
+
+.actionLink {
+  padding: 8px 13px;
+  border: 1px solid var(--feed-border);
+  border-radius: 999px;
+  color: var(--feed-text);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.actionLink:hover {
+  border-color: var(--feed-accent);
+}
+
+.about {
+  padding: 0 14px 16px;
+}
+
+.muted {
+  color: var(--feed-muted);
+}
+
+.section {
+  padding: 16px 14px;
+  border-bottom: 1px solid var(--feed-border);
+}
+
+.sectionHeader {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.sectionLink {
+  color: var(--feed-accent);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.experienceCard,
+.achievement {
+  min-height: 54px;
+  padding: 12px;
+  border: 1px solid var(--feed-border);
+  border-radius: 12px;
+  background: var(--feed-panel);
+}
+
+.experienceCard {
+  width: 100%;
+  color: var(--feed-muted);
+}
+
+.achievementGrid {
+  align-items: stretch;
+}
+
+.achievement {
+  flex: 1 1 180px;
+}
+
+.achievement strong,
+.achievement span {
+  display: block;
+}
+
+.achievement strong {
+  margin-bottom: 4px;
+  color: var(--feed-text);
+  font-size: 13px;
+}
+
+.achievement span {
+  color: var(--feed-muted);
+  font-size: 12px;
+}
+
+.earned {
+  border-color: #287c66;
+}
+
+.locked {
+  opacity: 0.65;
+}
+
+.mediaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mediaGrid img,
+.mediaGrid video {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--feed-panel);
+  object-fit: cover;
+}
+
+.completionList {
+  display: grid;
+  align-items: start;
+  gap: 9px;
+  padding: 0;
+  list-style: none;
+}
+
+.completionList li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--feed-muted);
+  font-size: 13px;
+}
+
+.completed {
+  color: #46c39a !important;
+}
+
+@media (max-width: 700px) {
+  .banner {
+    height: 135px;
+  }
+
+  .heroBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .avatar {
+    grid-row: auto;
+  }
+
+  .identity,
+  .actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
+
+  .mediaGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

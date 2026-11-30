@@ -100,6 +100,7 @@ function createCommunityFixture() {
         eq: (column: string, value: unknown) => typeof builder;
         gte: (column: string, value: unknown) => typeof builder;
         in: (column: string, value: unknown[]) => typeof builder;
+        is: (column: string, value: unknown) => typeof builder;
         or: (_query: string) => typeof builder;
         order: (_column: string, _options?: unknown) => typeof builder;
         limit: (value: number) => typeof builder;
@@ -131,6 +132,10 @@ function createCommunityFixture() {
           filters.push({ operator: "in", column, value });
           return builder;
         },
+        is(column, value) {
+          filters.push({ operator: "eq", column, value });
+          return builder;
+        },
         or() {
           return builder;
         },
@@ -144,14 +149,14 @@ function createCommunityFixture() {
         async single() {
           const result = execute();
           return {
-            data: Array.isArray(result.data) ? (result.data[0] ?? null) : result.data,
+            data: Array.isArray(result.data) ? result.data[0] ?? null : result.data,
             error: result.error,
           };
         },
         async maybeSingle() {
           const result = execute();
           return {
-            data: Array.isArray(result.data) ? (result.data[0] ?? null) : result.data,
+            data: Array.isArray(result.data) ? result.data[0] ?? null : result.data,
             error: result.error,
           };
         },

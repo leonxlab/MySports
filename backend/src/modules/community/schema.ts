@@ -51,6 +51,11 @@ export const resolveReportSchema = z.object({
   hide_content: z.boolean().default(false),
 });
 
+export const banUserSchema = z.object({
+  reason: z.string().trim().min(1).max(1000),
+  duration_days: z.number().int().min(1).max(365).nullable().optional(),
+});
+
 export const idParamsSchema = z.object({ id: z.string().uuid() });
 export const cursorSchema = z.object({
   created_at: z.string().datetime({ offset: true }),
@@ -64,3 +69,4 @@ export type SignMediaInput = z.infer<typeof signMediaSchema>;
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 export type ListReportsInput = z.infer<typeof listReportsSchema>;
 export type ResolveReportInput = z.infer<typeof resolveReportSchema>;
+export type BanUserInput = z.infer<typeof banUserSchema>;

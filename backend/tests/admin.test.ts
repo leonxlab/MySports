@@ -175,6 +175,7 @@ describe("admin module", () => {
     await expect(admin.getOverview()).resolves.toEqual({
       pending_role_requests: 0,
       pending_venues: 0,
+      pending_verifications: 0,
       open_content_reports: 2,
       open_anti_cheat_flags: 0,
     });

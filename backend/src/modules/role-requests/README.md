@@ -7,7 +7,7 @@ User mengajukan diri jadi Coach (bukti pengalaman: teks, gambar, video, URL) ata
 | Pemilik | dev-a (Identitas, komunitas, dan admin) |
 | Fase | 1 |
 | Prefix API | `/api/v1/role-requests` |
-| Bergantung pada | accounts |
+| Bergantung pada | accounts, notifications |
 | Tabel | `role_requests`, `user_roles (tulis lewat accounts)` |
 
 ## Endpoint
@@ -36,4 +36,5 @@ Admin list response menambahkan `applicant` dari `accounts.getProfileSummaries`;
 - [x] `service.ts` dan test submit, approve, reject, serta pencegahan proses ganda
 - [x] Semua route pada tabel endpoint
 - [x] Frontend: formulir coach/owner, status pengajuan, dan persetujuan admin
+- [x] Notifikasi ke admin untuk pengajuan baru dan ke pemohon setelah keputusan
 - [x] README ini diperbarui, status di `MODULES.md` diubah

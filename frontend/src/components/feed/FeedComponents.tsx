@@ -300,9 +300,16 @@ export function Skeleton({ rows = 3 }: { rows?: number }) {
 export function StatusPill({
   status,
 }: {
-  status: "Tersedia" | "Diajukan" | "Dipinjam" | "Dikembalikan";
+  status: "Tersedia" | "Tidak tersedia" | "Diajukan" | "Dipinjam" | "Dikembalikan";
 }) {
+  const className = {
+    Tersedia: styles.tersedia,
+    "Tidak tersedia": styles.tidakTersedia,
+    Diajukan: styles.diajukan,
+    Dipinjam: styles.dipinjam,
+    Dikembalikan: styles.dikembalikan,
+  }[status];
   return (
-    <span className={`${styles.statusPill} ${styles[status.replaceAll(" ", "")]}`}>{status}</span>
+    <span className={`${styles.statusPill} ${className}`}>{status}</span>
   );
 }

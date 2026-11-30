@@ -12,6 +12,18 @@ export interface UploadInput {
   content_type: string;
 }
 
+export interface VerificationRequest {
+  id: string;
+  user_id: string;
+  note: string;
+  proof_url: string | null;
+  status: "pending" | "approved" | "rejected";
+  rejection_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  applicant?: { id: string; display_name: string; photo_path: string | null } | null;
+}
+
 export type GalleryItemInput =
   | { kind: "photo" | "video"; storage_path: string }
   | { kind: "quote"; quote_text: string };
@@ -42,5 +54,22 @@ export const accountsApi = {
   removeGalleryItem: (itemId: string) =>
     apiClient.request<{ id: string; deleted: true }>("DELETE", "/accounts/me/gallery/:itemId", {
       params: { itemId },
+    }),
+  getVerificationStatus: () =>
+    apiClient.request<{
+      is_verified: boolean;
+      request: Omit<VerificationRequest, "user_id" | "applicant"> | null;
+    }>("GET", "/accounts/me/verification"),
+  submitVerificationRequest: (input: { note: string; proof_url?: string | null }) =>
+    apiClient.request<VerificationRequest>("POST", "/accounts/me/verification", { body: input }),
+  listVerificationRequests: (query: { status?: VerificationRequest["status"]; limit?: number } = {}) =>
+    apiClient.request<VerificationRequest[]>("GET", "/accounts/verification-requests", { query }),
+  reviewVerificationRequest: (
+    id: string,
+    input: { status: "approved" | "rejected"; rejection_reason?: string | null },
+  ) =>
+    apiClient.request<VerificationRequest>("POST", "/accounts/verification-requests/:id/review", {
+      params: { id },
+      body: input,
     }),
 };

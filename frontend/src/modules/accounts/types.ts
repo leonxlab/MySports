@@ -29,6 +29,7 @@ export interface MeProfile {
   age: number | null;
   bio: string | null;
   photo_path: string | null;
+  is_verified: boolean;
   created_at: string;
   updated_at: string;
   roles: Role[];
