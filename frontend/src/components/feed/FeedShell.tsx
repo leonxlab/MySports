@@ -8,12 +8,12 @@ import styles from "./FeedShell.module.css";
 
 export type FeedNavItem =
   | "home"
+  | "discussion"
   | "community"
   | "open-play"
   | "venues"
   | "equipment"
   | "notifications"
-  | "profile"
   | "admin";
 
 export const navigation: { id: FeedNavItem; label: string; href: string; icon: ReactNode }[] = [
@@ -24,13 +24,12 @@ export const navigation: { id: FeedNavItem; label: string; href: string; icon: R
     icon: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   },
   {
-    id: "community",
-    label: "Komunitas",
+    id: "discussion",
+    label: "Diskusi",
     href: "/community",
     icon: (
       <>
-        <circle cx="9" cy="8" r="3" />
-        <path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 5v1" />
+        <path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4-.9L3 21l1.5-4A8 8 0 1 1 21 11.5Z" />
       </>
     ),
   },
@@ -57,6 +56,25 @@ export const navigation: { id: FeedNavItem; label: string; href: string; icon: R
     ),
   },
   {
+    id: "community",
+    label: "Komunitas",
+    href: "/community/groups",
+    icon: (
+      <>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 5v1" />
+      </>
+    ),
+  },
+];
+
+export const utilityNavigation: {
+  id: FeedNavItem;
+  label: string;
+  href: string;
+  icon: ReactNode;
+}[] = [
+  {
     id: "equipment",
     label: "Peminjaman alat",
     href: "/equipment",
@@ -72,17 +90,6 @@ export const navigation: { id: FeedNavItem; label: string; href: string; icon: R
     label: "Notifikasi",
     href: "/notifications",
     icon: <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />,
-  },
-  {
-    id: "profile",
-    label: "Profil",
-    href: "/profile",
-    icon: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21a8 8 0 0 1 16 0" />
-      </>
-    ),
   },
   {
     id: "admin",

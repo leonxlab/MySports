@@ -288,10 +288,12 @@ function ReportForm({ targetType, targetId }: { targetType: "thread" | "post"; t
   );
 }
 
-export function CommunityListPage() {
+type CommunityTab = "posts" | "open-play" | "members";
+
+export function CommunityListPage({ initialTab = "posts" }: { initialTab?: CommunityTab }) {
   const { user } = useMe();
   const [sport, setSport] = useState<CommunitySport | "">("");
-  const [groupTab, setGroupTab] = useState("posts");
+  const [groupTab, setGroupTab] = useState<CommunityTab>(initialTab);
   const [page, setPage] = useState<ThreadPage>({ items: [], next_cursor: null });
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -313,6 +315,13 @@ export function CommunityListPage() {
 
   useEffect(() => {
     let active = true;
+    if (groupTab !== "posts") {
+      setLoading(false);
+      setError(null);
+      return () => {
+        active = false;
+      };
+    }
     setLoading(true);
     setError(null);
     communityApi
@@ -329,7 +338,7 @@ export function CommunityListPage() {
     return () => {
       active = false;
     };
-  }, [sport]);
+  }, [groupTab, sport]);
 
   async function loadMore() {
     if (!page.next_cursor) return;
@@ -347,14 +356,16 @@ export function CommunityListPage() {
   const header = (
     <div className={pageStyles.headerInner}>
       <div>
-        <h1 className={pageStyles.pageTitle}>Komunitas Peluit</h1>
+        <h1 className={pageStyles.pageTitle}>
+          {groupTab === "members" ? "Komunitas Peluit" : "Diskusi Peluit"}
+        </h1>
         <p className={pageStyles.inlineMessage}>
           Ruang berbagi untuk pemain dan pencinta olahraga.
         </p>
       </div>
       <TabBar
         label="Bagian komunitas"
-        onChange={setGroupTab}
+        onChange={(value) => setGroupTab(value as CommunityTab)}
         tabs={[
           { value: "posts", label: "Postingan" },
           { value: "open-play", label: "Open play" },
@@ -382,7 +393,12 @@ export function CommunityListPage() {
   );
 
   return (
-    <FeedShell activeNav="community" header={header} hideCompose rightPanel={rightPanel}>
+    <FeedShell
+      activeNav={initialTab === "members" ? "community" : "discussion"}
+      header={header}
+      hideCompose
+      rightPanel={rightPanel}
+    >
       {groupTab === "posts" ? (
         <>
           <Composer

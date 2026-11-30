@@ -12,12 +12,8 @@
   position: relative;
   height: 170px;
   overflow: hidden;
-  background: linear-gradient(
-      90deg,
-      transparent 49.8%,
-      rgb(255 255 255 / 22%) 50%,
-      transparent 50.2%
-    ),
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgb(255 255 255 / 22%) 50%, transparent 50.2%),
     linear-gradient(0deg, transparent 24%, rgb(255 255 255 / 20%) 24.5%, transparent 25%),
     linear-gradient(0deg, transparent 74%, rgb(255 255 255 / 20%) 74.5%, transparent 75%),
     radial-gradient(
@@ -255,7 +251,105 @@
   color: #46c39a !important;
 }
 
+.popupBackdrop {
+  position: fixed;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(0 0 0 / 62%);
+  inset: 0;
+  backdrop-filter: blur(5px);
+}
+
+.popup {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(920px, 100%);
+  max-height: min(92dvh, 960px);
+  overflow: hidden;
+  border: 1px solid var(--feed-border);
+  border-radius: 20px;
+  background: var(--feed-bg);
+  color: var(--feed-text);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 35%);
+}
+
+.popupHeader {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 62px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--feed-border);
+  background: var(--feed-panel);
+}
+
+.popupHeader h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.popupActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.popupActions > a {
+  color: var(--feed-accent);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.popupClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--feed-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--feed-text);
+  font-size: 25px;
+  line-height: 1;
+}
+
+.popupBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 @media (max-width: 700px) {
+  .popupBackdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .popup {
+    width: 100%;
+    max-height: 94dvh;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .popupHeader {
+    padding-right: 12px;
+    padding-left: 14px;
+  }
+
+  .popupActions {
+    gap: 8px;
+  }
+
+  .popupActions > a {
+    font-size: 12px;
+  }
+
   .banner {
     height: 135px;
   }

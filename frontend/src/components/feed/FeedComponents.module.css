@@ -72,8 +72,11 @@
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);
   gap: 10px;
-  padding: 15px;
-  border-bottom: 1px solid var(--feed-border);
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--feed-border);
+  border-radius: 18px;
+  background: var(--feed-panel);
 }
 
 .avatar,
@@ -132,8 +135,12 @@
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);
   gap: 11px;
-  padding: 15px;
-  border-bottom: 1px solid var(--feed-border);
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid var(--feed-border);
+  border-radius: 20px;
+  background: var(--feed-panel);
+  box-shadow: var(--shadow-card);
 }
 
 .postAvatar {
@@ -246,7 +253,7 @@
 
 .skeletonList {
   display: grid;
-  gap: 1px;
+  gap: 12px;
 }
 
 .skeletonCard {
@@ -254,7 +261,9 @@
   grid-template-columns: 38px 1fr;
   gap: 12px;
   padding: 16px;
-  border-bottom: 1px solid var(--feed-border);
+  border: 1px solid var(--feed-border);
+  border-radius: 18px;
+  background: var(--feed-panel);
 }
 
 .skeletonCard span,
@@ -380,5 +389,12 @@
   .skeletonCard span,
   .skeletonCard i {
     animation: none;
+  }
+
+  @media (max-width: 700px) {
+    .postCard {
+      padding: 13px;
+      border-radius: 16px;
+    }
   }
 }
