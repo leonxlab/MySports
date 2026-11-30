@@ -50,6 +50,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-key>
 ```
 
 `NEXT_PUBLIC_API_URL` harus origin Worker yang sama, bukan URL API terpisah atau `localhost`. Frontend dan endpoint `/api/v1/*` kemudian berbagi domain. Binding `REALTIME` dan migrasi Durable Object sudah didefinisikan di `frontend/wrangler.jsonc`.
+`keep_vars: true` menjaga Worker Variables yang dikelola di Cloudflare Dashboard tetap ada saat deploy; tanpa ini, Wrangler dapat menghapus variabel dashboard yang tidak tercantum di konfigurasi. Pastikan setidaknya `SUPABASE_URL` tersedia di Worker.
 
 Set `NEXT_PUBLIC_SITE_URL` ke origin produksi sebelum build agar Google OAuth kembali ke domain aplikasi. Di Supabase Auth, tetapkan URL tersebut sebagai Site URL dan tambahkan URL lokal/staging/produksi yang dipakai sebagai Redirect URLs. Pastikan Google OAuth client mengizinkan callback Supabase yang ditampilkan pada konfigurasi provider.
 
