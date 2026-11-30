@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { accountsApi, type GalleryItemInput } from "../api";
 import { useMe } from "./SessionProvider";
 import type { GalleryItem, MeProfile, Sport } from "../types";
 import { VipBadge, VipSubscribeButton } from "@/modules/vip";
-import { EmptyState, FeedShell, RightPanel, TabBar } from "@/components/feed";
+import { EmptyState, FeedShell, LogoutButton, RightPanel, TabBar } from "@/components/feed";
 import pageStyles from "@/components/feed/FeedPage.module.css";
 import profileStyles from "./ProfilePages.module.css";
 
@@ -65,7 +65,6 @@ function ProfilePageShell({
 }) {
   return (
     <FeedShell
-      activeNav="profile"
       hideCompose={hideCompose}
       header={
         <div className={pageStyles.headerInner}>
@@ -103,7 +102,17 @@ function Message({ error, info }: { error: string | null; info?: string | null }
   );
 }
 
-function ProfileContent({ profile, editable = false }: { profile: MeProfile; editable?: boolean }) {
+function ProfileContent({
+  profile,
+  editable = false,
+  embedded = false,
+  onNavigate,
+}: {
+  profile: MeProfile;
+  editable?: boolean;
+  embedded?: boolean;
+  onNavigate?: () => void;
+}) {
   const [activeTab, setActiveTab] = useState("Postingan");
   const tabs = ["Postingan", "Balasan", "Open play", "Alat"];
   const achievements = [
@@ -133,6 +142,149 @@ function ProfileContent({ profile, editable = false }: { profile: MeProfile; edi
     { label: "Tambah pengalaman olahraga", done: profile.experience.length > 0 },
     { label: "Tambah item galeri", done: profile.gallery.length > 0 },
   ];
+  const content = (
+    <main className={profileStyles.profile}>
+      <header className={profileStyles.hero}>
+        <div aria-hidden="true" className={profileStyles.banner} />
+        <div className={profileStyles.heroBody}>
+          {profile.photo_url ? (
+            <img
+              alt={`Foto profil ${profile.display_name}`}
+              src={profile.photo_url}
+              className={profileStyles.avatar}
+            />
+          ) : (
+            <div
+              aria-label={`Foto profil ${profile.display_name}`}
+              role="img"
+              className={profileStyles.avatar}
+            >
+              {profile.display_name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase()}
+            </div>
+          )}
+          <div className={profileStyles.identity}>
+            <h1 style={{ margin: 0 }}>{profile.display_name}</h1>
+            {profile.is_verified ? (
+              <span aria-label="Profil terverifikasi" className={profileStyles.verified}>
+                ✓ Terverifikasi
+              </span>
+            ) : null}
+            <div className={profileStyles.roleRow}>
+              <span className={profileStyles.level}>Level {profile.level}</span>
+              {profile.roles
+                .filter((role) => role !== "admin")
+                .map((role) => (
+                  <span className={profileStyles.role} key={role}>
+                    {role === "user" ? "Pemain" : role === "coach" ? "Coach" : "Pemilik lapangan"}
+                  </span>
+                ))}
+            </div>
+            {/* TODO(integration): accounts profile belum menyediakan status VIP. */}
+            <div style={{ marginTop: 8 }}>
+              <VipBadge isVip={false} />
+            </div>
+          </div>
+          {editable ? (
+            <div className={profileStyles.actions}>
+              <VipSubscribeButton />
+              <Link className={profileStyles.actionLink} href="/profile/edit" onClick={onNavigate}>
+                Ubah profil
+              </Link>
+            </div>
+          ) : null}
+        </div>
+      </header>
+      {profile.age !== null || profile.bio ? (
+        <div className={profileStyles.about}>
+          {profile.age !== null ? <p className={profileStyles.muted}>Usia: {profile.age}</p> : null}
+          {profile.bio ? <p>{profile.bio}</p> : null}
+        </div>
+      ) : null}
+      {editable ? <VerificationPanel isVerified={profile.is_verified} /> : null}
+      <section aria-labelledby="achievement-title" className={profileStyles.section}>
+        <div className={profileStyles.sectionHeader}>
+          <h2 id="achievement-title">Pencapaian</h2>
+        </div>
+        <div className={profileStyles.achievementGrid}>
+          {achievements.map((achievement) => (
+            <div
+              className={`${profileStyles.achievement} ${
+                achievement.earned ? profileStyles.earned : profileStyles.locked
+              }`}
+              key={achievement.title}
+            >
+              <strong>
+                {achievement.earned ? "🏅 " : "🔒 "}
+                {achievement.title}
+              </strong>
+              <span>{achievement.description}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section aria-labelledby="experience-title" className={profileStyles.section}>
+        <div className={profileStyles.sectionHeader}>
+          <h2 id="experience-title">Pengalaman olahraga</h2>
+          {editable ? (
+            <Link className={profileStyles.sectionLink} href="/profile/edit" onClick={onNavigate}>
+              Tambah
+            </Link>
+          ) : null}
+        </div>
+        {profile.experience.length ? (
+          <ul>
+            {profile.experience.map((item) => (
+              <li key={item.sport}>
+                {sports.find((sport) => sport.value === item.sport)?.label ?? item.sport}
+                {item.years === null ? "" : ` · ${item.years} tahun`}
+                {item.notes ? ` · ${item.notes}` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className={profileStyles.experienceCard}>Belum ada pengalaman yang ditambahkan.</div>
+        )}
+      </section>
+      <section aria-labelledby="gallery-title" className={profileStyles.section}>
+        <div className={profileStyles.sectionHeader}>
+          <h2 id="gallery-title">Galeri</h2>
+          {editable ? (
+            <Link className={profileStyles.sectionLink} href="/profile/edit" onClick={onNavigate}>
+              Tambah
+            </Link>
+          ) : null}
+        </div>
+        {profile.gallery.length ? (
+          <div className={profileStyles.mediaGrid}>
+            {profile.gallery.map((item) => (
+              <GalleryCard item={item} key={item.id} />
+            ))}
+          </div>
+        ) : (
+          <p>Belum ada item galeri.</p>
+        )}
+      </section>
+      <section aria-labelledby="activity-title" className={profileStyles.section}>
+        <div className={profileStyles.sectionHeader}>
+          <h2 id="activity-title">Aktivitas</h2>
+        </div>
+        <TabBar
+          label="Aktivitas profil"
+          onChange={setActiveTab}
+          tabs={tabs.map((tab) => ({ value: tab, label: tab }))}
+          value={activeTab}
+        />
+        <EmptyState title={`Aktivitas ${activeTab.toLowerCase()} belum tersedia`} />
+      </section>
+    </main>
+  );
+  if (embedded) return content;
+
   return (
     <ProfilePageShell
       rightPanel={
@@ -159,149 +311,7 @@ function ProfileContent({ profile, editable = false }: { profile: MeProfile; edi
         </RightPanel>
       }
     >
-      <main className={profileStyles.profile}>
-        <header className={profileStyles.hero}>
-          <div aria-hidden="true" className={profileStyles.banner} />
-          <div className={profileStyles.heroBody}>
-            {profile.photo_url ? (
-              <img
-                alt={`Foto profil ${profile.display_name}`}
-                src={profile.photo_url}
-                className={profileStyles.avatar}
-              />
-            ) : (
-              <div
-                aria-label={`Foto profil ${profile.display_name}`}
-                role="img"
-                className={profileStyles.avatar}
-              >
-                {profile.display_name
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((part) => part[0])
-                  .join("")
-                  .toUpperCase()}
-              </div>
-            )}
-            <div className={profileStyles.identity}>
-              <h1 style={{ margin: 0 }}>{profile.display_name}</h1>
-              {profile.is_verified ? (
-                <span aria-label="Profil terverifikasi" className={profileStyles.verified}>
-                  ✓ Terverifikasi
-                </span>
-              ) : null}
-              <div className={profileStyles.roleRow}>
-                <span className={profileStyles.level}>Level {profile.level}</span>
-                {profile.roles
-                  .filter((role) => role !== "admin")
-                  .map((role) => (
-                    <span className={profileStyles.role} key={role}>
-                      {role === "user" ? "Pemain" : role === "coach" ? "Coach" : "Pemilik lapangan"}
-                    </span>
-                  ))}
-              </div>
-              {/* TODO(integration): accounts profile belum menyediakan status VIP. */}
-              <div style={{ marginTop: 8 }}>
-                <VipBadge isVip={false} />
-              </div>
-            </div>
-            {editable ? (
-              <div className={profileStyles.actions}>
-                <VipSubscribeButton />
-                <Link className={profileStyles.actionLink} href="/profile/edit">
-                  Ubah profil
-                </Link>
-              </div>
-            ) : null}
-          </div>
-        </header>
-        {profile.age !== null || profile.bio ? (
-          <div className={profileStyles.about}>
-            {profile.age !== null ? (
-              <p className={profileStyles.muted}>Usia: {profile.age}</p>
-            ) : null}
-            {profile.bio ? <p>{profile.bio}</p> : null}
-          </div>
-        ) : null}
-        {editable ? <VerificationPanel isVerified={profile.is_verified} /> : null}
-        <section aria-labelledby="achievement-title" className={profileStyles.section}>
-          <div className={profileStyles.sectionHeader}>
-            <h2 id="achievement-title">Pencapaian</h2>
-          </div>
-          <div className={profileStyles.achievementGrid}>
-            {achievements.map((achievement) => (
-              <div
-                className={`${profileStyles.achievement} ${
-                  achievement.earned ? profileStyles.earned : profileStyles.locked
-                }`}
-                key={achievement.title}
-              >
-                <strong>
-                  {achievement.earned ? "🏅 " : "🔒 "}
-                  {achievement.title}
-                </strong>
-                <span>{achievement.description}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section aria-labelledby="experience-title" className={profileStyles.section}>
-          <div className={profileStyles.sectionHeader}>
-            <h2 id="experience-title">Pengalaman olahraga</h2>
-            {editable ? (
-              <Link className={profileStyles.sectionLink} href="/profile/edit">
-                Tambah
-              </Link>
-            ) : null}
-          </div>
-          {profile.experience.length ? (
-            <ul>
-              {profile.experience.map((item) => (
-                <li key={item.sport}>
-                  {sports.find((sport) => sport.value === item.sport)?.label ?? item.sport}
-                  {item.years === null ? "" : ` · ${item.years} tahun`}
-                  {item.notes ? ` · ${item.notes}` : ""}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className={profileStyles.experienceCard}>
-              Belum ada pengalaman yang ditambahkan.
-            </div>
-          )}
-        </section>
-        <section aria-labelledby="gallery-title" className={profileStyles.section}>
-          <div className={profileStyles.sectionHeader}>
-            <h2 id="gallery-title">Galeri</h2>
-            {editable ? (
-              <Link className={profileStyles.sectionLink} href="/profile/edit">
-                Tambah
-              </Link>
-            ) : null}
-          </div>
-          {profile.gallery.length ? (
-            <div className={profileStyles.mediaGrid}>
-              {profile.gallery.map((item) => (
-                <GalleryCard item={item} key={item.id} />
-              ))}
-            </div>
-          ) : (
-            <p>Belum ada item galeri.</p>
-          )}
-        </section>
-        <section aria-labelledby="activity-title" className={profileStyles.section}>
-          <div className={profileStyles.sectionHeader}>
-            <h2 id="activity-title">Aktivitas</h2>
-          </div>
-          <TabBar
-            label="Aktivitas profil"
-            onChange={setActiveTab}
-            tabs={tabs.map((tab) => ({ value: tab, label: tab }))}
-            value={activeTab}
-          />
-          <EmptyState title={`Aktivitas ${activeTab.toLowerCase()} belum tersedia`} />
-        </section>
-      </main>
+      {content}
     </ProfilePageShell>
   );
 }
@@ -458,6 +468,104 @@ export function MyProfilePage() {
       </ProfilePageShell>
     );
   return <ProfileContent editable profile={me} />;
+}
+
+export function MyProfilePopup({ onClose }: { onClose: () => void }) {
+  const { user, me, isLoading, error } = useMe();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !popupRef.current) return;
+
+      const focusable = popupRef.current.querySelectorAll<HTMLElement>(
+        "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
+      );
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [onClose]);
+
+  if (!user) return null;
+
+  return (
+    <div
+      className={profileStyles.popupBackdrop}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        aria-labelledby="profile-popup-title"
+        aria-modal="true"
+        className={profileStyles.popup}
+        ref={popupRef}
+        role="dialog"
+      >
+        <header className={profileStyles.popupHeader}>
+          <h2 id="profile-popup-title">Profil kamu</h2>
+          <div className={profileStyles.popupActions}>
+            <Link href="/profile" onClick={onClose}>
+              Profil lengkap
+            </Link>
+            <LogoutButton compact />
+            <button
+              aria-label="Tutup profil"
+              className={profileStyles.popupClose}
+              onClick={onClose}
+              ref={closeButtonRef}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+        </header>
+        <div className={profileStyles.popupBody}>
+          {isLoading ? (
+            <p className={pageStyles.inlineMessage} role="status">
+              Memuat profil...
+            </p>
+          ) : error ? (
+            <Message error={error} />
+          ) : me ? (
+            <ProfileContent editable embedded onNavigate={onClose} profile={me} />
+          ) : (
+            <p className={pageStyles.inlineMessage} role="status">
+              Profil belum tersedia.
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
 }
 
 export function PublicProfilePage() {

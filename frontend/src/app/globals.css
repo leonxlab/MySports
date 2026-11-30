@@ -5,17 +5,34 @@
     -apple-system,
     "Segoe UI",
     sans-serif;
-  color: #102a43;
-  background: #f3f9ff;
-  --color-canvas: #f3f9ff;
+  color: #1f2937;
+  background: #f7f9fc;
+  --color-canvas: #f7f9fc;
   --color-surface: #ffffff;
-  --color-surface-muted: #eaf5ff;
-  --color-border: #d7e8f7;
+  --color-surface-muted: #f0f3f7;
+  --color-border: #e2e7ee;
   --color-primary: #1687c9;
   --color-primary-hover: #086ca9;
-  --color-text: #102a43;
-  --color-muted: #52677d;
-  --shadow-card: 0 12px 32px rgb(16 42 67 / 7%);
+  --color-text: #202b38;
+  --color-muted: #697586;
+  --shadow-card: 0 12px 32px rgb(20 37 63 / 7%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    color: #e7edf5;
+    background: #0d1117;
+    --color-canvas: #0d1117;
+    --color-surface: #151a22;
+    --color-surface-muted: #202a35;
+    --color-border: #2a3440;
+    --color-primary: #38aef0;
+    --color-primary-hover: #74c8f7;
+    --color-text: #e7edf5;
+    --color-muted: #9aa8b8;
+    --shadow-card: 0 12px 32px rgb(0 0 0 / 18%);
+  }
 }
 
 * {
@@ -23,7 +40,7 @@
 }
 
 html {
-  background: #0d1117;
+  background: var(--color-canvas);
   overscroll-behavior-y: none;
 }
 
@@ -31,7 +48,7 @@ body {
   margin: 0;
   min-height: 100vh;
   overscroll-behavior-y: none;
-  background: linear-gradient(180deg, #eaf5ff 0, var(--color-canvas) 360px);
+  background: linear-gradient(180deg, var(--color-surface-muted) 0, var(--color-canvas) 360px);
   color: var(--color-text);
   line-height: 1.5;
 }
@@ -72,11 +89,11 @@ input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
   max-width: 100%;
-  border: 1px solid #242b35;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: #151a22;
-  color: #e7edf5;
-  color-scheme: dark;
+  background: var(--color-surface);
+  color: var(--color-text);
+  color-scheme: inherit;
   padding: 9px 10px;
 }
 
@@ -87,7 +104,7 @@ textarea::placeholder {
 
 html:has([data-app-chrome="true"]),
 body:has([data-app-chrome="true"]) {
-  background: #0d1117;
+  background: var(--color-canvas);
   overscroll-behavior-y: none;
 }
 
@@ -124,17 +141,17 @@ input[type="radio"] {
 }
 
 .home-shell {
-  --home-bg: #0d1117;
-  --home-panel: #151a22;
-  --home-border: #242b35;
-  --home-text: #e7edf5;
-  --home-muted: #8d99a8;
-  --home-accent: #38aef0;
+  --home-bg: var(--color-canvas);
+  --home-panel: var(--color-surface);
+  --home-border: var(--color-border);
+  --home-text: var(--color-text);
+  --home-muted: var(--color-muted);
+  --home-accent: var(--color-primary);
   display: grid;
   grid-template-columns: minmax(210px, 250px) minmax(0, 620px) minmax(250px, 320px);
   justify-content: center;
   min-height: 100vh;
-  color-scheme: dark;
+  color-scheme: inherit;
   background: var(--home-bg);
   color: var(--home-text);
 }
@@ -186,8 +203,8 @@ input[type="radio"] {
 
 .home-nav-link:hover,
 .home-nav-link.active {
-  background: #171e27;
-  color: #ffffff;
+  background: var(--home-panel);
+  color: var(--home-text);
 }
 
 .home-nav-link.unavailable {
@@ -259,6 +276,119 @@ input[type="radio"] {
 .home-main {
   min-width: 0;
   min-height: 100vh;
+}
+
+.home-hero {
+  margin: 14px 0 18px;
+  padding: clamp(20px, 3vw, 30px);
+  border-radius: 24px;
+  background: linear-gradient(135deg, #0b8ed8, #0a5fa8);
+  color: #ffffff;
+}
+
+.home-hero-eyebrow {
+  margin: 0 0 7px;
+  color: rgb(255 255 255 / 78%);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.home-hero h1 {
+  margin: 0;
+  font-size: clamp(27px, 4vw, 36px);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.home-hero-description {
+  max-width: 580px;
+  margin: 9px 0 18px;
+  color: rgb(255 255 255 / 88%);
+  font-size: 14px;
+}
+
+.home-hero-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 17px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.home-hero-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 7px;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.home-hero-controls select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+.home-hero-location {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-hero-location-message {
+  margin: 9px 4px 0;
+  color: rgb(255 255 255 / 88%);
+  font-size: 12px;
+}
+
+.home-hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.home-hero-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.home-hero-links a:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.home-feed-heading {
+  margin: 20px 2px 12px;
+  color: var(--home-text);
+  font-size: 19px;
 }
 
 .home-tabs {
@@ -453,8 +583,8 @@ input[type="radio"] {
 .home-sport-badge {
   padding: 2px 7px;
   border-radius: 999px;
-  background: #102b3b;
-  color: #8bd6ff;
+  background: var(--color-surface-muted);
+  color: var(--home-accent);
   font-size: 11px;
 }
 
@@ -468,7 +598,7 @@ input[type="radio"] {
 
 .home-post-body {
   margin: 4px 0 8px;
-  color: #d3dae3;
+  color: var(--home-text);
   font-size: 13px;
   white-space: pre-wrap;
 }
@@ -520,7 +650,7 @@ input[type="radio"] {
 .home-sidecard {
   margin-bottom: 12px;
   padding: 14px;
-  border: 1px solid transparent;
+  border: 1px solid var(--home-border);
   border-radius: 14px;
   background: var(--home-panel);
 }
@@ -544,7 +674,7 @@ input[type="radio"] {
   padding: 6px 9px;
   border: 1px solid var(--home-border);
   border-radius: 8px;
-  background: #0d1117;
+  background: var(--home-bg);
   color: var(--home-text);
   font-size: 12px;
 }
@@ -640,6 +770,23 @@ input[type="radio"] {
   .home-main {
     min-height: calc(100vh - 60px);
     border: 0;
+  }
+
+  .home-hero {
+    margin: 10px 0 14px;
+    border-radius: 18px;
+  }
+
+  .home-hero-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-hero-controls label {
+    padding: 0 4px;
+  }
+
+  .home-hero-location {
+    width: 100%;
   }
 }
 

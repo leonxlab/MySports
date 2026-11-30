@@ -3,22 +3,30 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
-import { LogoutButton, navigation, type FeedNavItem } from "@/components/feed/FeedShell";
+import {
+  LogoutButton,
+  navigation,
+  utilityNavigation,
+  type FeedNavItem,
+} from "@/components/feed/FeedShell";
+import { MyProfilePopup } from "@/modules/accounts/components/ProfilePages";
 import { env } from "@/lib/env";
 import styles from "@/components/feed/FeedShell.module.css";
 
-function activeItem(pathname: string): FeedNavItem {
+function activeItem(pathname: string): FeedNavItem | null {
   if (pathname.startsWith("/admin")) return "admin";
-  if (pathname.startsWith("/community")) return "community";
+  if (pathname.startsWith("/community/groups")) return "community";
+  if (pathname.startsWith("/community")) return "discussion";
   if (pathname.startsWith("/open-play") || pathname.startsWith("/coach/open-play")) {
     return "open-play";
   }
   if (pathname.startsWith("/venues") || pathname.startsWith("/owner/venues")) return "venues";
   if (pathname.startsWith("/equipment")) return "equipment";
   if (pathname.startsWith("/notifications")) return "notifications";
-  if (pathname.startsWith("/profile")) return "profile";
-  return "home";
+  if (pathname === "/") return "home";
+  return null;
 }
 
 function isScoringPage(pathname: string) {
@@ -34,7 +42,10 @@ function isScoringPage(pathname: string) {
 export function AppNavigation({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, me } = useMe();
+  const [profileOpen, setProfileOpen] = useState(false);
   const hidden = isScoringPage(pathname);
+  const closeProfile = useCallback(() => setProfileOpen(false), []);
+  useEffect(() => setProfileOpen(false), [pathname]);
   const name = me?.display_name ?? user?.email?.split("@")[0] ?? "Kamu";
   const initials = name
     .split(/\s+/)
@@ -44,7 +55,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
     .toUpperCase();
   const isAdmin = me?.roles.includes("admin") ?? false;
   const active = activeItem(pathname);
-  const visibleNavigation = navigation.filter((item) => item.id !== "admin" || isAdmin);
+  const visibleUtilities = utilityNavigation.filter((item) => item.id !== "admin" || isAdmin);
 
   return (
     <div
@@ -67,7 +78,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                 <span className={styles.brandWord}>ELUIT</span>
               </Link>
               <nav aria-label="Navigasi utama" className={styles.topNavigation}>
-                {visibleNavigation.map((item) => (
+                {navigation.map((item) => (
                   <Link
                     aria-current={active === item.id ? "page" : undefined}
                     className={`${styles.topNavLink}${
@@ -81,63 +92,94 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
               <div className={styles.topbarActions}>
-                {user ? (
-                  <Link className={styles.compose} href="/community/new">
-                    Tulis postingan
-                  </Link>
-                ) : null}
-                <Link
-                  aria-label={user ? `Profil ${name}` : "Login ke Peluit"}
-                  className={styles.accountLink}
-                  href={user ? "/profile" : "/login"}
-                >
-                  {user && me?.photo_url ? (
-                    <img alt="" className={styles.avatar} src={me.photo_url} />
-                  ) : user ? (
-                    <span aria-hidden="true" className={styles.avatar}>
-                      {initials}
-                    </span>
-                  ) : (
-                    <span className={styles.loginButton}>Login</span>
-                  )}
+                <Link className={styles.compose} href={user ? "/coach/open-play/new" : "/login"}>
+                  Buat sesi
                 </Link>
-                {user ? <LogoutButton compact /> : null}
+                <details className={styles.utilityMenu}>
+                  <summary>Menu</summary>
+                  <div className={styles.utilityMenuPanel}>
+                    {visibleUtilities.map((item) => (
+                      <Link
+                        aria-current={active === item.id ? "page" : undefined}
+                        className={styles.utilityMenuLink}
+                        href={item.href}
+                        key={item.id}
+                        onClick={(event) => {
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                        }}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          fill="none"
+                          height="18"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="1.8"
+                          viewBox="0 0 24 24"
+                          width="18"
+                        >
+                          {item.icon}
+                        </svg>
+                        {item.label}
+                      </Link>
+                    ))}
+                    {user ? <LogoutButton /> : null}
+                  </div>
+                </details>
+                {user ? (
+                  <button
+                    aria-expanded={profileOpen}
+                    aria-haspopup="dialog"
+                    aria-label={`Buka profil ${name}`}
+                    className={styles.accountButton}
+                    onClick={() => setProfileOpen((current) => !current)}
+                    type="button"
+                  >
+                    {me?.photo_url ? (
+                      <img alt="" className={styles.avatar} src={me.photo_url} />
+                    ) : (
+                      <span aria-hidden="true" className={styles.avatar}>
+                        {initials}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <Link className={styles.loginButton} href="/login">
+                    Login
+                  </Link>
+                )}
               </div>
             </div>
           </header>
-          <nav
-            aria-label="Navigasi cepat"
-            className={styles.mobileNavigation}
-            data-admin={isAdmin ? "true" : "false"}
-          >
-            {visibleNavigation
-              .filter((item) => item.id !== "profile")
-              .map((item) => (
-                <Link
-                  aria-current={active === item.id ? "page" : undefined}
-                  aria-label={item.label}
-                  className={`${styles.navLink}${active === item.id ? ` ${styles.active}` : ""}`}
-                  href={item.href}
-                  key={item.id}
-                  title={item.label}
+          <nav aria-label="Navigasi cepat" className={styles.mobileNavigation}>
+            {navigation.map((item) => (
+              <Link
+                aria-current={active === item.id ? "page" : undefined}
+                aria-label={item.label}
+                className={`${styles.navLink}${active === item.id ? ` ${styles.active}` : ""}`}
+                href={item.href}
+                key={item.id}
+                title={item.label}
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="none"
+                  height="21"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.7"
+                  viewBox="0 0 24 24"
+                  width="21"
                 >
-                  <svg
-                    aria-hidden="true"
-                    fill="none"
-                    height="21"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="1.7"
-                    viewBox="0 0 24 24"
-                    width="21"
-                  >
-                    {item.icon}
-                  </svg>
-                  <span>{item.label}</span>
-                </Link>
-              ))}
+                  {item.icon}
+                </svg>
+                <span>{item.label}</span>
+              </Link>
+            ))}
           </nav>
+          {profileOpen && user ? <MyProfilePopup onClose={closeProfile} /> : null}
         </>
       ) : null}
       <div className={styles.appContent}>{children}</div>

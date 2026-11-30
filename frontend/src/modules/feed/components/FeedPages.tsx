@@ -147,7 +147,7 @@ function FeedCard({ item, personalized }: { item: FeedItem; personalized: boolea
       }
       replyHref={itemHref}
       sport={
-        item.sport ? sports.find((sport) => sport.value === item.sport)?.label ?? item.sport : ""
+        item.sport ? (sports.find((sport) => sport.value === item.sport)?.label ?? item.sport) : ""
       }
       time={new Date(item.created_at).toLocaleString("id-ID", {
         day: "numeric",
@@ -280,15 +280,17 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
         ]}
         value={tab}
       />
-      <ChipFilter
-        label="Filter olahraga"
-        onChange={(value) => setSport(value as CommunitySport | "")}
-        options={[
-          { value: "", label: "Semua olahraga" },
-          ...sportChips.map((item) => ({ value: item.value, label: item.label })),
-        ]}
-        value={sport}
-      />
+      {initialTab === "explore" ? (
+        <ChipFilter
+          label="Filter olahraga"
+          onChange={(value) => setSport(value as CommunitySport | "")}
+          options={[
+            { value: "", label: "Semua olahraga" },
+            ...sportChips.map((item) => ({ value: item.value, label: item.label })),
+          ]}
+          value={sport}
+        />
+      ) : null}
     </>
   ) : (
     <>
@@ -371,7 +373,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
       </RightPanel>
       <RightPanel title="Komunitas untukmu">
         <p>Temukan teman latihan dan diskusi olahraga yang kamu minati.</p>
-        <Link className="home-community-link" href="/community">
+        <Link className="home-community-link" href="/community/groups">
           Jelajahi komunitas
         </Link>
         <div className="home-community-sports">
@@ -398,6 +400,71 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
     >
       <main className="home-main">
         {tab === "home" ? (
+          <section aria-labelledby="home-hero-title" className="home-hero">
+            <p className="home-hero-eyebrow">PELUIT · TEMAN MAINMU</p>
+            <h1 id="home-hero-title">Main apa hari ini?</h1>
+            <p className="home-hero-description">
+              Temukan sesi olahraga, lapangan, dan teman latihan di sekitarmu.
+            </p>
+            <div className="home-hero-controls">
+              <label>
+                Olahraga
+                <select
+                  onChange={(event) => setSport(event.target.value as CommunitySport | "")}
+                  value={sport}
+                >
+                  <option value="">Semua olahraga</option>
+                  {sports.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Jenis konten
+                <select
+                  onChange={(event) => setContentKind(event.target.value as FeedContentKind | "")}
+                  value={contentKind}
+                >
+                  <option value="">Semua aktivitas</option>
+                  {contentKinds.map((kind) => (
+                    <option key={kind.value} value={kind.value}>
+                      {kind.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="home-hero-location" onClick={requestLocation} type="button">
+                <Icon name="location" />
+                {location ? "Lokasi aktif" : "Gunakan lokasi"}
+              </button>
+            </div>
+            {locationMessage ? (
+              <p className="home-hero-location-message" role="status">
+                {locationMessage}
+              </p>
+            ) : null}
+            <nav aria-label="Jelajahi Peluit" className="home-hero-links">
+              <Link href="/open-play">
+                Cari open play <span aria-hidden="true">→</span>
+              </Link>
+              <Link href="/venues">
+                Temukan lapangan <span aria-hidden="true">→</span>
+              </Link>
+              <Link href="/community/groups">
+                Lihat komunitas <span aria-hidden="true">→</span>
+              </Link>
+            </nav>
+          </section>
+        ) : null}
+        {locationMessage && tab !== "home" ? (
+          <p className="home-notice" role="status">
+            {locationMessage}
+          </p>
+        ) : null}
+
+        {tab === "home" ? (
           <Composer
             avatarUrl={me?.photo_url}
             href={user ? "/community/new" : "/login"}
@@ -416,11 +483,6 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
           </Composer>
         ) : null}
 
-        {locationMessage ? (
-          <p className="home-notice" role="status">
-            {locationMessage}
-          </p>
-        ) : null}
         {tab === "home" && !user ? (
           <p className="home-login-note">
             <Link href="/login">Login untuk melihat feed personal.</Link> Kamu tetap dapat
@@ -447,6 +509,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
         ) : null}
         {!loading && tab !== "following" ? (
           <section aria-label="Feed postingan" className="home-feed-list">
+            {page.items.length ? <h2 className="home-feed-heading">Aktivitas terbaru</h2> : null}
             {page.items.map((item) => (
               <FeedCard
                 item={item}

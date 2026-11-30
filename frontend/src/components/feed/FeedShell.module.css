@@ -1,7 +1,14 @@
 .appChrome {
+  --feed-bg: var(--color-canvas);
+  --feed-panel: var(--color-surface);
+  --feed-soft: var(--color-surface-muted);
+  --feed-border: var(--color-border);
+  --feed-text: var(--color-text);
+  --feed-muted: var(--color-muted);
+  --feed-accent: var(--color-primary);
   display: block;
   min-height: 100vh;
-  background: #0d1117;
+  background: var(--color-canvas);
 }
 
 .appContent {
@@ -25,8 +32,9 @@
   right: 0;
   left: 0;
   height: 60px;
-  border-bottom: 1px solid #242b35;
-  background: #0d1117;
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-canvas) 94%, transparent);
+  backdrop-filter: blur(14px);
 }
 
 .topbarInner {
@@ -41,6 +49,7 @@
 
 .topNavigation {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 2px;
   min-width: 0;
@@ -57,7 +66,7 @@
   flex: 0 0 auto;
   padding: 8px 10px;
   border-radius: 999px;
-  color: #e7edf5;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -66,24 +75,107 @@
 
 .topNavLink:hover,
 .topNavLink.active {
-  background: #151a22;
-  color: #38aef0;
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
 }
 
 .topbarActions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-left: auto;
 }
 
-.accountLink {
+.topbarActions .compose {
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.accountButton {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.accountButton:hover {
+  background: var(--color-surface-muted);
+}
+
+.utilityMenu {
+  position: relative;
+}
+
+.utilityMenu summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+  list-style: none;
+}
+
+.utilityMenu summary::-webkit-details-marker {
+  display: none;
+}
+
+.utilityMenu summary::after {
+  margin-left: 7px;
+  color: var(--color-muted);
+  content: "⌄";
+}
+
+.utilityMenu[open] summary {
+  background: var(--color-surface-muted);
+}
+
+.utilityMenuPanel {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  gap: 3px;
+  width: 230px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 16px 42px rgb(0 0 0 / 20%);
+}
+
+.utilityMenuLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--color-text);
+  font-size: 13px;
   text-decoration: none;
+}
+
+.utilityMenuLink:hover,
+.utilityMenuLink[aria-current="page"] {
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
 }
 
 .mobileNavigation {
@@ -91,13 +183,13 @@
 }
 
 .shell {
-  --feed-bg: #0d1117;
-  --feed-panel: #151a22;
-  --feed-soft: #102b3b;
-  --feed-border: #242b35;
-  --feed-text: #e7edf5;
-  --feed-muted: #8d99a8;
-  --feed-accent: #38aef0;
+  --feed-bg: var(--color-canvas);
+  --feed-panel: var(--color-surface);
+  --feed-soft: var(--color-surface-muted);
+  --feed-border: var(--color-border);
+  --feed-text: var(--color-text);
+  --feed-muted: var(--color-muted);
+  --feed-accent: var(--color-primary);
   --home-bg: var(--feed-bg);
   --home-panel: var(--feed-panel);
   --home-border: var(--feed-border);
@@ -105,11 +197,13 @@
   --home-muted: var(--feed-muted);
   --home-accent: var(--feed-accent);
   display: grid;
-  grid-template-columns: minmax(0, 600px) minmax(270px, 320px);
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  width: min(100% - 32px, 1180px);
+  margin: 0 auto;
   min-height: 100vh;
-  color-scheme: dark;
-  background: var(--feed-bg);
+  color-scheme: inherit;
+  background: transparent;
   color: var(--feed-text);
 }
 
@@ -339,6 +433,7 @@
   color: #fff;
   font-size: 13px;
   font-weight: 700;
+  text-decoration: none;
 }
 
 .userLink:focus-visible {
@@ -350,8 +445,6 @@
 .center {
   min-width: 0;
   min-height: 100vh;
-  border-right: 1px solid var(--feed-border);
-  border-left: 1px solid var(--feed-border);
 }
 
 .stickyHeader {
@@ -393,7 +486,7 @@
 
 .rightPanel {
   position: sticky;
-  top: 0;
+  top: 72px;
   align-self: start;
   padding: 12px;
 }
@@ -402,8 +495,9 @@
   margin-bottom: 12px;
   padding: 15px;
   border: 1px solid var(--feed-border);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--feed-panel);
+  box-shadow: var(--shadow-card);
 }
 
 .panelCard h2 {
@@ -434,9 +528,9 @@
   font-size: 13px;
 }
 
-@media (max-width: 1140px) {
+@media (max-width: 900px) {
   .shell {
-    grid-template-columns: minmax(0, 600px);
+    grid-template-columns: minmax(0, 760px);
   }
 
   .loginButton {
@@ -481,6 +575,17 @@
 
   .topbarActions .compose {
     display: none;
+  }
+
+  .utilityMenu summary {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
+  .utilityMenuPanel {
+    position: fixed;
+    top: 54px;
+    right: 12px;
   }
 
   .mobileNavigation {
@@ -535,7 +640,6 @@
 
   .center {
     min-height: 100vh;
-    border: 0;
   }
 
   .stickyHeader {
