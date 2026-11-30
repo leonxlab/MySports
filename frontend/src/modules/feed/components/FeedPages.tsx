@@ -468,27 +468,15 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
           <Composer
             avatarUrl={me?.photo_url}
             href={user ? "/community/new" : "/login"}
-            prompt={
-              user
-                ? "Lagi cari teman main apa hari ini?"
-                : "Login untuk berbagi cerita atau mencari teman main"
-            }
+            prompt="Lagi cari teman main apa hari ini?"
           >
-            {user ? (
-              <button className="home-location-button" onClick={requestLocation} type="button">
-                <Icon name="location" />
-                Tambah lokasi
-              </button>
-            ) : null}
+            <button className="home-location-button" onClick={requestLocation} type="button">
+              <Icon name="location" />
+              Tambah lokasi
+            </button>
           </Composer>
         ) : null}
 
-        {tab === "home" && !user ? (
-          <p className="home-login-note">
-            <Link href="/login">Login untuk melihat feed personal.</Link> Kamu tetap dapat
-            menjelajahi olahraga.
-          </p>
-        ) : null}
         {tab === "following" ? (
           <EmptyState
             description="Feed Mengikuti belum tersedia karena layanan untuk akun yang diikuti belum disediakan."
