@@ -9,6 +9,11 @@ export interface BreakRule {
   seconds: number;
 }
 
+export interface PeriodSettings {
+  count: number;
+  durationMinutes: number;
+}
+
 export interface MatchSettings {
   mode: "singles" | "doubles" | "team";
   durationMinutes: number;
@@ -16,6 +21,7 @@ export interface MatchSettings {
   timeout: BreakRule;
   hydration: BreakRule;
   breakMinutes: number;
+  periods?: PeriodSettings;
   rules?: Record<string, unknown>;
 }
 
@@ -48,4 +54,5 @@ export interface CreateMatchBody {
 }
 
 /** Pesan di WebSocket /match/:id/live */
-export type LiveMessage = { type: "subscribed"; channel: string } | { type: "match"; match: MatchView };
+export type LiveMessage =
+  { type: "subscribed"; channel: string } | { type: "match"; match: MatchView };

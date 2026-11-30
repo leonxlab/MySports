@@ -26,7 +26,8 @@ function isScoringPage(pathname: string) {
     pathname === "/demo/live-scoring" ||
     (pathname === "/" && process.env.NODE_ENV === "development" && env.appMode === "dev") ||
     pathname.startsWith("/device/camera/") ||
-    pathname.startsWith("/coach/session/")
+    pathname.startsWith("/coach/session/") ||
+    pathname.startsWith("/coach/match/")
   );
 }
 

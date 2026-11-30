@@ -2,6 +2,8 @@
 
 Pairing sampai 3 device per sesi (kamera home, kamera away, controller) lewat QR atau kode sesi. Kamera mengunggah segmen video langsung ke Supabase Storage lewat signed URL, yolo-service mengambil dari antrean dan mengirim event ke endpoint /events.
 
+Controller pertandingan dapat memakai kamera belakang ponsel atau mengirim video MP4/WebM (maksimal 50 MB dan 10 menit per klip). Video masuk ke bucket `segments` melalui signed URL yang sama dan diproses oleh worker YOLO production.
+
 | | |
 | --- | --- |
 | Pemilik | dev-c (Skor, device, dan AI olahraga tim) |
@@ -40,7 +42,6 @@ Aturan:
 - `createDevicesApi(ctx).getSession(id)`: status sesi tanpa kode pairing (dipakai match).
 
 ## Asumsi dan keputusan yang belum final
-
 - `TODO(decision)`: format segmen. Memakai potongan MediaRecorder, satu siklus recorder per segmen 30 detik (`docs/decisions/video-segment-format.md`).
 - `TODO(decision)`: batas antrean offline di device (#4). Sementara 1 GB di IndexedDB.
 - `TODO(decision)`: siapa yang boleh membuat sesi tanpa Coach (XP solo). Sementara hanya role coach.

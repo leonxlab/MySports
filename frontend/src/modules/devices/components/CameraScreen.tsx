@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { ErrorNote, errorMessage, Loading, useAction } from "@/modules/payments";
@@ -27,6 +28,8 @@ import { useSessionLive } from "../useSessionLive";
 const SEGMENT_MS = 30_000;
 /** Bitrate menjaga 30 detik 1080p jauh di bawah 50 MB. */
 const VIDEO_BPS = 8_000_000;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_UPLOAD_DURATION_MS = 10 * 60 * 1000;
 const HEARTBEAT_MS = 10_000;
 const OFFLINE_LABEL =
   "Jaringan device terputus. Analisa akan dilanjutkan otomatis saat terhubung ke internet.";
@@ -77,14 +80,23 @@ function pointLabelsFor(sport: Sport): string[] {
   return corners;
 }
 
-export function CameraScreen({ sessionId, camera }: { sessionId: string; camera: CameraSide }) {
+export function CameraScreen({
+  sessionId,
+  camera,
+  onVideoPickerReady,
+}: {
+  sessionId: string;
+  camera: CameraSide;
+  onVideoPickerReady?: (open: (() => void) | null) => void;
+}) {
   const { session, error: sessionError, setSession } = useSessionLive(sessionId);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingRef = useRef(false);
   const startedAtRef = useRef(0);
-  const seqRef = useRef(0);
+  const seqRef = useRef(Date.now() % 2_000_000_000);
   const flushingRef = useRef(false);
 
   const [agreed, setAgreed] = useState(false);
@@ -92,6 +104,12 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [sourceMode, setSourceMode] = useState<"camera" | "video">("camera");
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoDurationMs, setVideoDurationMs] = useState<number | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [battery, setBattery] = useState<BatteryLike | null>(null);
   const [videoDimensions, setVideoDimensions] = useState<{ width: number; height: number } | null>(
     null,
@@ -108,6 +126,11 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
       : session?.sport
         ? defaultLayoutFor(session.sport)
         : calibrationLayout);
+
+  useEffect(() => {
+    onVideoPickerReady?.(() => fileInputRef.current?.click());
+    return () => onVideoPickerReady?.(null);
+  }, [onVideoPickerReady]);
 
   /** Kirim antrean berurutan; berhenti di kegagalan pertama dan coba lagi saat online. */
   const flush = useCallback(async () => {
@@ -137,6 +160,7 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
 
   // Kamera: minta izin, tampilkan pratinjau, laporkan kemampuan.
   useEffect(() => {
+    if (sourceMode !== "camera") return;
     let cancelled = false;
     async function start() {
       try {
@@ -179,7 +203,12 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
       recorderRef.current?.state === "recording" && recorderRef.current.stop();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [sessionId]);
+  }, [sessionId, sourceMode]);
+
+  useEffect(() => {
+    if (!videoUrl) return;
+    return () => URL.revokeObjectURL(videoUrl);
+  }, [videoUrl]);
 
   // Heartbeat, deteksi jaringan, dan kirim sisa antrean dari sesi sebelumnya.
   useEffect(() => {
@@ -244,6 +273,68 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
 
+  function chooseVideo(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    const isMp4 = file.type === "video/mp4" || /\.mp4$/i.test(file.name);
+    const isWebm = file.type === "video/webm" || /\.webm$/i.test(file.name);
+    if (!isMp4 && !isWebm) {
+      setCameraError("Pilih video MP4 atau WebM.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setCameraError("Ukuran video maksimal 50 MB.");
+      return;
+    }
+    stopRecording();
+    setCameraError(null);
+    setUploadStatus(null);
+    setVideoFile(file);
+    setVideoDurationMs(null);
+    setVideoUrl(URL.createObjectURL(file));
+    setSourceMode("video");
+  }
+
+  async function uploadVideo() {
+    if (!videoFile || videoDurationMs === null) {
+      setCameraError("Tunggu sampai durasi video selesai dibaca.");
+      return;
+    }
+    if (videoDurationMs <= 0 || videoDurationMs > MAX_UPLOAD_DURATION_MS) {
+      setCameraError("Durasi video maksimal 10 menit per unggahan.");
+      return;
+    }
+
+    const mimeType: "video/mp4" | "video/webm" =
+      videoFile.type.includes("mp4") || /\.mp4$/i.test(videoFile.name) ? "video/mp4" : "video/webm";
+    setUploadingVideo(true);
+    setCameraError(null);
+    setUploadStatus(null);
+    try {
+      const seq = seqRef.current++;
+      const blob = new Blob([videoFile], { type: mimeType });
+      const signed = await devicesApi.signSegmentUpload(sessionId, {
+        seq,
+        sizeBytes: blob.size,
+        mimeType,
+        startOffsetMs: 0,
+        durationMs: Math.ceil(videoDurationMs),
+      });
+      await devicesApi.uploadToSignedUrl(signed, blob);
+      const uploaded = await devicesApi.markSegmentUploaded(sessionId, signed.segmentId);
+      setUploadStatus(
+        uploaded.status === "queued"
+          ? "Video masuk antrean YOLO. Hasil muncul setelah worker GPU memprosesnya."
+          : `Status video: ${uploaded.status}`,
+      );
+    } catch (e) {
+      setCameraError(errorMessage(e));
+    } finally {
+      setUploadingVideo(false);
+    }
+  }
+
   async function giveConsent() {
     const s = await consent.run(() => devicesApi.recordConsent(sessionId));
     if (s) setSession(s);
@@ -303,16 +394,22 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
     <>
       <div style={{ position: "relative", width: "100%" }}>
         <video
+          key={sourceMode}
           ref={videoRef}
           autoPlay
           muted
           playsInline
-          onLoadedMetadata={(event) =>
+          controls={sourceMode === "video"}
+          src={sourceMode === "video" ? (videoUrl ?? undefined) : undefined}
+          onLoadedMetadata={(event) => {
             setVideoDimensions({
               width: event.currentTarget.videoWidth,
               height: event.currentTarget.videoHeight,
-            })
-          }
+            });
+            if (sourceMode === "video" && Number.isFinite(event.currentTarget.duration)) {
+              setVideoDurationMs(Math.ceil(event.currentTarget.duration * 1000));
+            }
+          }}
           style={{ display: "block", width: "100%", background: "#000", borderRadius: 8 }}
         />
         {session.consentAt && needsCalibration && videoDimensions && (
@@ -362,8 +459,30 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
           </svg>
         )}
       </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
+        <button
+          type="button"
+          onClick={() => {
+            setCameraError(null);
+            setSourceMode("camera");
+          }}
+          disabled={sourceMode === "camera"}
+        >
+          Kamera belakang
+        </button>
+        <button type="button" onClick={() => fileInputRef.current?.click()}>
+          {videoFile ? "Ganti video" : "Pilih video"}
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="video/mp4,video/webm,.mp4,.webm"
+          hidden
+          onChange={chooseVideo}
+        />
+      </div>
       <ErrorNote message={cameraError} />
-      {!mimeType && (
+      {sourceMode === "camera" && !mimeType && (
         <ErrorNote message="Browser ini tidak mendukung perekaman video (MediaRecorder)." />
       )}
 
@@ -380,6 +499,10 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
         {battery &&
           ` · Baterai ${Math.round(battery.level * 100)}%${battery.charging ? " (mengisi)" : ""}`}
       </p>
+      {uploadStatus && <p role="status">{uploadStatus}</p>}
+      {sourceMode === "video" && videoFile && videoDurationMs === null && (
+        <p role="status">Membaca informasi video…</p>
+      )}
 
       {!session.consentAt ? (
         <section aria-label="Persetujuan pemain">
@@ -465,11 +588,19 @@ export function CameraScreen({ sessionId, camera }: { sessionId: string; camera:
         </section>
       ) : recording ? (
         <button type="button" onClick={stopRecording}>
-          Berhenti merekam
+          Jeda deteksi
+        </button>
+      ) : sourceMode === "video" ? (
+        <button
+          type="button"
+          disabled={!videoFile || uploadingVideo || videoDurationMs === null}
+          onClick={uploadVideo}
+        >
+          {uploadingVideo ? "Mengunggah video…" : "Kirim video ke antrean YOLO"}
         </button>
       ) : (
         <button type="button" disabled={!mimeType || !!cameraError} onClick={startRecording}>
-          Mulai merekam
+          Mulai deteksi
         </button>
       )}
     </>

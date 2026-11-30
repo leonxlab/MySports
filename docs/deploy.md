@@ -50,6 +50,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-key>
 ```
 
 `NEXT_PUBLIC_API_URL` harus origin Worker yang sama, bukan URL API terpisah atau `localhost`. Frontend dan endpoint `/api/v1/*` kemudian berbagi domain. Binding `REALTIME` dan migrasi Durable Object sudah didefinisikan di `frontend/wrangler.jsonc`.
+`keep_vars: true` menjaga Worker Variables yang dikelola di Cloudflare Dashboard tetap ada saat deploy; tanpa ini, Wrangler dapat menghapus variabel dashboard yang tidak tercantum di konfigurasi. Pastikan setidaknya `SUPABASE_URL` tersedia di Worker.
 
 Set `NEXT_PUBLIC_SITE_URL` ke origin produksi sebelum build agar Google OAuth kembali ke domain aplikasi. Di Supabase Auth, tetapkan URL tersebut sebagai Site URL dan tambahkan URL lokal/staging/produksi yang dipakai sebagai Redirect URLs. Pastikan Google OAuth client mengizinkan callback Supabase yang ditampilkan pada konfigurasi provider.
 
@@ -87,6 +88,10 @@ npm run deploy:cloudflare
 Wrangler akan deploy Worker `peluit-web`, binding Durable Object realtime, dan frontend OpenNext. Setelah deploy, cek `https://<worker-domain>/health` dan endpoint API yang memerlukan autentikasi. Hubungkan custom domain dari Cloudflare Workers → Settings → Domains & Routes.
 
 OpenNext memperingatkan bahwa build di Windows/PowerShell belum sepenuhnya didukung; gunakan WSL jika build lokal gagal atau tidak konsisten. Wrangler juga memperingatkan bahwa binding Durable Object internal tidak tersedia pada local preview ini, jadi preview lokal bukan bukti realtime production berfungsi. Uji WebSocket pada staging Cloudflare sebelum go-live.
+
+`frontend/next.config.mjs` menetapkan `outputFileTracingRoot` ke folder aplikasi agar struktur `.next/standalone` cocok dengan package root OpenNext (`frontend/package-lock.json`). Jangan mengubah tracing root ke folder induk repository tanpa menyesuaikan konfigurasi OpenNext; hal itu membuat build mencari `pages-manifest.json` pada lokasi yang berbeda.
+
+Node.js 22 dapat menampilkan `[DEP0040]` dari dependency transitif `cloudflare → node-fetch → whatwg-url`; ini peringatan deprecation upstream dan tidak menggagalkan build. Verifikasi Durable Object dengan `npx wrangler deploy --dry-run`: hasil yang benar mencantumkan `env.REALTIME (RealtimeDurableObject)`. Peringatan saat Next.js local build saja bukan bukti bahwa class export hilang.
 
 ## YOLO pada host GPU
 

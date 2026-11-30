@@ -93,7 +93,12 @@ describe("time out dan hydration break", () => {
   it("jatah time out habis ditolak", () => {
     let s = running();
     for (let i = 0; i < settings.timeout.count; i++) {
-      s = applyAction(applyAction(s, "timeout", settings, t(10 + i)), "resume", settings, t(20 + i));
+      s = applyAction(
+        applyAction(s, "timeout", settings, t(10 + i)),
+        "resume",
+        settings,
+        t(20 + i),
+      );
     }
     expect(() => applyAction(s, "timeout", settings, t(99))).toThrow(/Jatah time out/);
   });
@@ -106,7 +111,9 @@ describe("time out dan hydration break", () => {
 
   it("cabang tanpa time out menolak langsung", () => {
     const s = applyAction(fresh(), "start", DEFAULT_SETTINGS.badminton, t(0));
-    expect(() => applyAction(s, "timeout", DEFAULT_SETTINGS.badminton, t(1))).toThrow(MatchRuleError);
+    expect(() => applyAction(s, "timeout", DEFAULT_SETTINGS.badminton, t(1))).toThrow(
+      MatchRuleError,
+    );
   });
 });
 
@@ -115,7 +122,10 @@ describe("mergeSettings", () => {
     expect(mergeSettings("futsal")).toEqual(DEFAULT_SETTINGS.futsal);
   });
   it("penimpa sebagian digabung, bukan mengganti seluruh blok", () => {
-    const m = mergeSettings("basketball", { durationMinutes: 30, timeout: { count: 5, seconds: 45 } });
+    const m = mergeSettings("basketball", {
+      durationMinutes: 30,
+      timeout: { count: 5, seconds: 45 },
+    });
     expect(m.durationMinutes).toBe(30);
     expect(m.timeout).toEqual({ count: 5, seconds: 45 });
     expect(m.hydration).toEqual(DEFAULT_SETTINGS.basketball.hydration);
@@ -125,5 +135,15 @@ describe("mergeSettings", () => {
     for (const sport of ["basketball", "badminton", "tennis", "padel", "futsal"] as const) {
       expect(DEFAULT_SETTINGS[sport].durationMinutes).toBeGreaterThan(0);
     }
+  });
+  it("menggabungkan konfigurasi babak tanpa menghapus nilai bawaan cabang lain", () => {
+    expect(
+      mergeSettings("basketball", { periods: { count: 4, durationMinutes: 12 } }),
+    ).toMatchObject({
+      periods: { count: 4, durationMinutes: 12 },
+      timeout: DEFAULT_SETTINGS.basketball.timeout,
+      hydration: DEFAULT_SETTINGS.basketball.hydration,
+    });
+    expect(mergeSettings("futsal").periods).toEqual({ count: 2, durationMinutes: 20 });
   });
 });

@@ -10,6 +10,15 @@ const breakRule = z.object({
   seconds: z.number().int().min(0).max(1800),
 });
 
+const periods = z
+  .object({
+    count: z.number().int().min(1).max(16),
+    durationMinutes: z.number().int().min(1).max(240),
+  })
+  .refine((value) => value.count * value.durationMinutes <= 240, {
+    message: "Total durasi periode maksimal 240 menit",
+  });
+
 /** Penimpa sebagian dari nilai bawaan cabang. Field yang tidak dikirim memakai nilai bawaan. */
 export const settingsOverrideSchema = z
   .object({
@@ -19,6 +28,7 @@ export const settingsOverrideSchema = z
     timeout: breakRule.partial(),
     hydration: breakRule.partial(),
     breakMinutes: z.number().int().min(0).max(120),
+    periods,
     rules: z.record(z.unknown()),
   })
   .partial()

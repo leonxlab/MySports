@@ -1,6 +1,6 @@
 # Modul match: Setting match dan control menu
 
-Setting match per cabang (mode, waktu, jumlah pemain, time out, hydration break, jeda), nilai bawaan yang bisa diedit, dan kontrol jalannya match (timer, pause). Update langsung lewat WebSocket.
+Setting match per cabang (mode, waktu, jumlah pemain, time out, hydration break, jeda, dan babak/kuarter), nilai bawaan yang bisa diedit, dan kontrol jalannya match (timer, pause). Update langsung lewat WebSocket.
 
 | | |
 | --- | --- |
@@ -34,6 +34,7 @@ Setting match per cabang (mode, waktu, jumlah pemain, time out, hydration break,
 - **Timer dihitung server.** Yang disimpan hanya `elapsed_seconds` (akumulasi sampai jeda terakhir) dan `runtime.resumedAt`. Waktu berjalan = `elapsed_seconds` + (sekarang − `resumedAt`) saat `running`. Klien memakai `elapsedSeconds` dan `serverTime` dari respons atau pesan WS lalu menghitung sendiri per detik; jam perangkat tidak ikut menentukan.
 - **Aksi serentak aman**: setiap perubahan memakai `UPDATE ... WHERE status = <status lama>`. Dua time out bersamaan tidak bisa memakai satu jatah dua kali; yang kalah dapat `409 MATCH_CONFLICT`.
 - **Setting** disimpan penuh di `matches.settings` saat dibuat (nilai bawaan cabang + penimpa Coach). Edit hanya boleh saat `scheduled`. Penghitung (`runtime`) ada di kolom terpisah supaya edit setting tidak bisa meresetnya.
+- Basket memakai bawaan 4 kuarter × 10 menit dan futsal 2 babak × 20 menit. `periods` tersimpan di JSON `settings` yang sudah ada; timer controller menampilkan sisa waktu periode aktif.
 - **Satu bracket match = satu match** (indeks unik parsial). Membuat match dari bracket match mensyaratkan pembuatnya pemilik open play-nya (atau admin).
 - Setiap perubahan disiarkan ke kanal `match:<id>` berupa `{ type: "match", match: <MatchView> }`.
 
