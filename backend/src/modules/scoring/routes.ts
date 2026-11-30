@@ -26,6 +26,10 @@ export async function routes(app: WorkerApp) {
   app.get("/:matchId/stats", { preHandler: app.requireRole() }, (req) =>
     scoring.getMatchStats(matchParams.parse(req.params).matchId),
   );
+  // POST /api/v1/scoring/:matchId/reset: Reset papan skor, tetap menyimpan jejak kejadian [coach]
+  app.post("/:matchId/reset", { preHandler: app.requireRole("coach") }, (req) =>
+    scoring.resetScoreboard(req.user!, matchParams.parse(req.params).matchId),
+  );
   // POST /api/v1/scoring/:matchId/events: Input skor manual [coach]
   app.post("/:matchId/events", { preHandler: app.requireRole("coach") }, async (req, reply) =>
     reply

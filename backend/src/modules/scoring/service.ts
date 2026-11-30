@@ -396,6 +396,19 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
     /** Papan skor: skor dihitung ulang dari kejadian terhitung, plus antrean usulan AI. */
     getScoreboard,
 
+    /** Reset papan skor tanpa menghapus audit: semua kejadian aktif ditandai voided. */
+    async resetScoreboard(user: AuthUser, matchId: string): Promise<Scoreboard> {
+      const summary = await match.getMatchSettings(matchId);
+      assertCoach(user, summary);
+      const { error } = await db
+        .from("score_events")
+        .update({ status: "voided", confirmed_by: user.id })
+        .eq("match_id", matchId)
+        .in("status", ["suggested", "confirmed", "corrected"]);
+      if (error) throw error;
+      return broadcast(matchId);
+    },
+
     /** Untuk modul match dan devices. */
     getScoreSnapshot: getScoreboard,
 

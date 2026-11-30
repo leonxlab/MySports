@@ -1,0 +1,161 @@
+.stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #222b36;
+  border-radius: 12px;
+  background: #080b10;
+  aspect-ratio: 16 / 9;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: min(62vh, 570px);
+  border-radius: 10px;
+  background: #000;
+  object-fit: cover;
+}
+
+.stage > svg {
+  z-index: 1;
+}
+
+.videoTag {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(10 14 20 / 78%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+  pointer-events: none;
+}
+
+.liveTag::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4560;
+  content: "";
+}
+
+.clockTag {
+  right: 10px;
+  left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.videoScore {
+  position: absolute;
+  z-index: 3;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(10 14 20 / 82%);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 750;
+  pointer-events: none;
+}
+
+.videoScore span {
+  padding: 4px 7px;
+}
+
+.videoScore span:first-child {
+  border-left: 3px solid #3184ee;
+}
+
+.toolbar,
+.transmissionControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.toolbar button,
+.transmissionControls button,
+.workflow button {
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid #2e465d;
+  border-radius: 8px;
+  background: #1b2b3c;
+  color: #d7efff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.transmissionControls button {
+  border-color: #1879bb;
+  background: #128ac9;
+  color: #fff;
+}
+
+.toolbar button:disabled,
+.transmissionControls button:disabled,
+.workflow button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.workflow {
+  margin-top: 8px;
+  padding: 10px 11px;
+  border: 1px solid #29313c;
+  border-radius: 10px;
+  background: #10151c;
+  color: #aab6c5;
+  font-size: 11px;
+}
+
+.workflow summary {
+  color: #d7e4f0;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.workflow section {
+  padding-top: 8px;
+}
+
+.workflow p,
+.transmissionControls p {
+  color: #aab6c5;
+  font-size: 11px;
+}
+
+.workflow h2 {
+  margin: 5px 0;
+  color: #e7edf5;
+  font-size: 13px;
+}
+
+.workflow select {
+  min-height: 30px;
+  border: 1px solid #3a4655;
+  border-radius: 7px;
+  background: #0d1117;
+  color: #e7edf5;
+}
+
+@media (max-width: 720px) {
+  .preview {
+    max-height: none;
+  }
+}

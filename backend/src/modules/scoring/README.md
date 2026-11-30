@@ -19,6 +19,7 @@ Coach = pembuat match (`matches.created_by`); admin lolos semua cek.
 | GET | `/users/:userId/stats` | Statistik pemain per cabang | login | - | `UserSportStats[]` |
 | GET | `/:matchId` | Papan skor dan antrean usulan AI | login | - | `Scoreboard` |
 | GET | `/:matchId/stats` | Statistik match per pemain | login | - | `MatchStats` |
+| POST | `/:matchId/reset` | Reset skor aktif tanpa menghapus jejak kejadian | coach | - | `Scoreboard` |
 | POST | `/:matchId/events` | Input skor manual (langsung `confirmed`) | coach | `{ kind, team, points?, scorerId?, action?, occurredAtMs? }` | 201 `Scoreboard` |
 | POST | `/:matchId/fouls` | Catat pelanggaran | coach | `{ playerId, kind? }` | 201 `Foul` |
 | PUT | `/:matchId/players/:playerId/points` | Isi atau koreksi poin peserta (menimpa jumlah dari kejadian) | coach | `{ points, stats? }` | `MatchStats` |
