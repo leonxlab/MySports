@@ -1,6 +1,6 @@
 # Modul payments: Booking dan pembayaran
 
-Semua uang masuk ke aplikasi lewat payment gateway, diteruskan ke Coach/Owner dikurangi biaya layanan, lalu bisa ditarik (withdraw). Model dan persen biaya diatur Admin. Gateway: **LxPay** (QRIS LeonXLab, https://leonxlab.app/docs/lxpay) - keputusan lengkap di `docs/decisions/payment-gateway.md`.
+Transaksi berbayar masuk lewat payment gateway, diteruskan ke Coach/Owner dikurangi biaya layanan, lalu bisa ditarik (withdraw). Booking lapangan dengan total Rp0 dikonfirmasi tanpa gateway. Model dan persen biaya diatur Admin. Gateway: **LxPay** (QRIS LeonXLab, https://leonxlab.app/docs/lxpay) - keputusan lengkap di `docs/decisions/payment-gateway.md`.
 
 | | |
 | --- | --- |
@@ -14,6 +14,7 @@ Semua uang masuk ke aplikasi lewat payment gateway, diteruskan ke Coach/Owner di
 
 - `court_bookings` hanya catatan transaksi sewa lapangan. Ketersediaan lapangan satu sumber, yaitu `court_slots` di modul venues; payments mengubahnya hanya lewat `venues.markSlotBooked` / `releaseSlot` / `releaseRange`.
 - Ada dua aliran uang: sewa lapangan (Coach membayar Owner Lapangan) dan open play (peserta membayar Coach). Coach wajib punya booking `confirmed` sebelum membuat open play.
+- Booking dengan total biaya Rp0 langsung `confirmed` tanpa checkout atau payment gateway.
 - Uang selalu bilangan bulat rupiah di kode (`fees.ts`), `numeric` di database. Pembulatan setengah ke atas hanya di `percentOf`.
 - Gateway **LxPay**: QRIS dinamis; pembayar membayar `amountWithCode` = tagihan + kode unik 3-4 digit. Webhook `transaction.paid` diverifikasi lewat header `X-Lxpay-Signature` (`sha256(secret + "." + body)`, perbandingan constant-time) dan idempoten. Cadangan bila webhook tidak sampai: backend poll `GET /transactions/:reference` saat pembayaran masih `pending`. Fee merchant LxPay di-set feeMode=platform di dashboard (biaya ditanggung aplikasi).
 - Instruksi bayar (payload QRIS, `amountWithCode`, `expiresAt`) disimpan di `payments.qris_payload`, `qris_amount_with_code`, dan `qris_expires_at`, lalu ikut respons checkout serta `GET /:id` supaya QR bisa ditampilkan ulang tanpa transaksi baru. QR kedaluwarsa: tagihan ditandai `failed`, slot dilepas, tagihan baru dibuat saat checkout ulang.
@@ -29,7 +30,7 @@ Berjalan: checkout (open play dan sewa lapangan), booking, webhook (`/webhook/fa
 | --- | --- | --- | --- |
 | POST | `/checkout` | Buat pembayaran untuk open play, sewa lapangan, atau sewa alat | login |
 | POST | `/webhook/:provider` | Callback gateway (verifikasi signature, idempotent) | publik |
-| POST | `/bookings` | Sewa lapangan | login |
+| POST | `/bookings` | Sewa lapangan (checkout `null` bila total Rp0) | login |
 | GET | `/bookings/mine` | Booking milik sendiri | login |
 | GET | `/wallet` | Saldo | login |
 | GET | `/wallet/entries` | Riwayat saldo | login |

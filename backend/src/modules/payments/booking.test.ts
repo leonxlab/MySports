@@ -2,21 +2,32 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppContext } from "../../core/context";
 import { AppError } from "../../core/errors";
 import { createFakeSupabase } from "../../../tests/fakeSupabase";
-import { FAKE_SIGNATURE_HEADER, FakeGateway, signFake } from "./gateway";
-import { bookingPrice, createPaymentsService, type VenuesPort } from "./service";
+import { FAKE_SIGNATURE_HEADER, FakeGateway, signFake, type PaymentGateway } from "./gateway";
+import { bookingPrice, createPaymentsService, type CheckoutResult, type VenuesPort } from "./service";
 
 const SECRET = "s";
 const START = "2026-11-10T08:00:00Z";
 const END = "2026-11-10T10:00:00Z";
 
-function setup(opts: { slotsFree?: boolean; court?: Partial<{ active: boolean; status: string; ownerId: string }> } = {}) {
+function requireCheckout(checkout: CheckoutResult | null): CheckoutResult {
+  if (!checkout) throw new Error("Expected a payment checkout");
+  return checkout;
+}
+
+function setup(
+  opts: {
+    slotsFree?: boolean;
+    gateway?: PaymentGateway | null;
+    court?: Partial<{ active: boolean; status: string; ownerId: string; pricePerHour: number }>;
+  } = {},
+) {
   const venues = {
     getCourt: vi.fn(async () => ({
       id: "court1",
       venueId: "v1",
       sport: "badminton" as const,
       name: "Court A",
-      pricePerHour: 50_000,
+      pricePerHour: opts.court?.pricePerHour ?? 50_000,
       active: opts.court?.active ?? true,
       venue: {
         id: "v1",
@@ -60,7 +71,10 @@ function setup(opts: { slotsFree?: boolean; court?: Partial<{ active: boolean; s
     { payments: { status: "pending" }, court_bookings: { status: "pending" } },
   );
   const ctx = { supabase: fake.db, env: {} } as unknown as AppContext;
-  const service = createPaymentsService(ctx, { gateway: new FakeGateway(SECRET), venues });
+  const service = createPaymentsService(ctx, {
+    gateway: opts.gateway === null ? undefined : (opts.gateway ?? new FakeGateway(SECRET)),
+    venues,
+  });
   const webhook = (body: object) => {
     const raw = JSON.stringify(body);
     return service.handleWebhook(raw, { [FAKE_SIGNATURE_HEADER]: signFake(raw, SECRET) });
@@ -79,13 +93,27 @@ describe("bookingPrice", () => {
 });
 
 describe("createBooking", () => {
+  it("mengonfirmasi booking gratis tanpa mengakses payment gateway", async () => {
+    const { service, venues, fake } = setup({ court: { pricePerHour: 0 }, gateway: null });
+    const result = await service.createBooking(input);
+
+    expect(result).toEqual({ bookingId: expect.any(String), checkout: null });
+    expect(fake.tables.court_bookings![0]).toMatchObject({
+      booked_by: "coach",
+      status: "confirmed",
+      payment_id: null,
+    });
+    expect(fake.tables.payments).toHaveLength(0);
+    expect(venues.markSlotBooked).toHaveBeenCalledWith(["s1", "s2"]);
+  });
+
   it("menahan slot, membuat booking pending, dan menagih harga dari server", async () => {
     const { service, venues, fake } = setup();
     const r = await service.createBooking(input);
     expect(venues.markSlotBooked).toHaveBeenCalledWith(["s1", "s2"]);
     expect(fake.tables.court_bookings![0]).toMatchObject({ booked_by: "coach", status: "pending" });
     // 2 jam x 50.000 = 100.000, fee 10% dibebankan ke pembayar
-    expect(r.checkout.chargeAmount).toBe(110_000);
+    expect(requireCheckout(r.checkout).chargeAmount).toBe(110_000);
     expect(fake.tables.payments![0]).toMatchObject({ payee_id: "owner", amount: 100_000 });
   });
 
@@ -120,7 +148,7 @@ describe("createBooking", () => {
 describe("booking dibayar atau gagal", () => {
   it("paid: booking confirmed dan dana langsung masuk saldo Owner", async () => {
     const { service, webhook, fake } = setup();
-    const { checkout } = await service.createBooking(input);
+    const checkout = requireCheckout((await service.createBooking(input)).checkout);
     const ref = fake.tables.payments![0]!.gateway_ref;
     expect(await webhook({ gatewayRef: ref, status: "paid", amount: checkout.chargeAmount })).toEqual({ outcome: "paid" });
 
@@ -130,7 +158,7 @@ describe("booking dibayar atau gagal", () => {
 
   it("failed: booking dibatalkan dan slot dilepas", async () => {
     const { service, webhook, venues, fake } = setup();
-    const { checkout } = await service.createBooking(input);
+    const checkout = requireCheckout((await service.createBooking(input)).checkout);
     const ref = fake.tables.payments![0]!.gateway_ref;
     await webhook({ gatewayRef: ref, status: "failed", amount: checkout.chargeAmount });
 
@@ -140,7 +168,7 @@ describe("booking dibayar atau gagal", () => {
 
   it("webhook paid ganda tidak menyettle dua kali", async () => {
     const { service, webhook, fake } = setup();
-    const { checkout } = await service.createBooking(input);
+    const checkout = requireCheckout((await service.createBooking(input)).checkout);
     const body = { gatewayRef: fake.tables.payments![0]!.gateway_ref, status: "paid", amount: checkout.chargeAmount };
     await webhook(body);
     expect(await webhook(body)).toEqual({ outcome: "duplicate" });

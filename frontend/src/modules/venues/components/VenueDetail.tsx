@@ -144,14 +144,18 @@ function CourtSchedule({ court }: { court: CourtView }) {
   const from = new Date().toISOString();
   const slots = useLoad(() => venuesApi.getAvailability(court.id, { from }), [court.id]);
   const [checkout, setCheckout] = useState<CheckoutResult | null>(null);
+  const [freeBookingConfirmed, setFreeBookingConfirmed] = useState(false);
   const { busy, error, run } = useAction();
 
   async function book(startsAt: string, endsAt: string) {
+    setCheckout(null);
+    setFreeBookingConfirmed(false);
     const result = await run(() =>
       paymentsApi.createCourtBooking({ courtId: court.id, startsAt, endsAt }),
     );
     if (result) {
       setCheckout(result.checkout);
+      setFreeBookingConfirmed(result.checkout === null);
       await slots.reload();
     }
   }
@@ -176,6 +180,11 @@ function CourtSchedule({ court }: { court: CourtView }) {
             "Selesaikan pembayaran melalui QRIS di halaman status."
           )}{" "}
           <Link href={`/checkout/${checkout.paymentId}`}>Lihat status</Link>
+        </p>
+      ) : null}
+      {freeBookingConfirmed ? (
+        <p className={styles.inlineMessage} role="status">
+          Booking terkonfirmasi. Tidak perlu pembayaran.
         </p>
       ) : null}
       {!free.length && !slots.error ? (
