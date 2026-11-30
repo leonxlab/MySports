@@ -1,0 +1,145 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useMe } from "@/modules/accounts/components/SessionProvider";
+import { LogoutButton, navigation, type FeedNavItem } from "@/components/feed/FeedShell";
+import { env } from "@/lib/env";
+import styles from "@/components/feed/FeedShell.module.css";
+
+function activeItem(pathname: string): FeedNavItem {
+  if (pathname.startsWith("/admin")) return "admin";
+  if (pathname.startsWith("/community")) return "community";
+  if (pathname.startsWith("/open-play") || pathname.startsWith("/coach/open-play")) {
+    return "open-play";
+  }
+  if (pathname.startsWith("/venues") || pathname.startsWith("/owner/venues")) return "venues";
+  if (pathname.startsWith("/equipment")) return "equipment";
+  if (pathname.startsWith("/notifications")) return "notifications";
+  if (pathname.startsWith("/profile")) return "profile";
+  return "home";
+}
+
+function isScoringPage(pathname: string) {
+  return (
+    pathname === "/demo/live-scoring" ||
+    (pathname === "/" && process.env.NODE_ENV === "development" && env.appMode === "dev") ||
+    pathname.startsWith("/device/camera/") ||
+    pathname.startsWith("/coach/session/")
+  );
+}
+
+export function AppNavigation({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user, me } = useMe();
+  const hidden = isScoringPage(pathname);
+  const name = me?.display_name ?? user?.email?.split("@")[0] ?? "Kamu";
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
+  const isAdmin = me?.roles.includes("admin") ?? false;
+  const active = activeItem(pathname);
+  const visibleNavigation = navigation.filter((item) => item.id !== "admin" || isAdmin);
+
+  return (
+    <div
+      className={`${styles.appChrome}${hidden ? ` ${styles.scoringChrome}` : ""}`}
+      data-app-chrome="true"
+    >
+      {!hidden ? (
+        <>
+          <header className={styles.topbar}>
+            <div className={styles.topbarInner}>
+              <Link className={styles.brand} href="/" aria-label="Peluit, beranda">
+                <Image
+                  alt=""
+                  className={styles.brandMark}
+                  height={1313}
+                  priority
+                  src="/brand/peluit-mark.png"
+                  width={882}
+                />
+                <span className={styles.brandWord}>ELUIT</span>
+              </Link>
+              <nav aria-label="Navigasi utama" className={styles.topNavigation}>
+                {visibleNavigation.map((item) => (
+                  <Link
+                    aria-current={active === item.id ? "page" : undefined}
+                    className={`${styles.topNavLink}${
+                      active === item.id ? ` ${styles.active}` : ""
+                    }`}
+                    href={item.href}
+                    key={item.id}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+              <div className={styles.topbarActions}>
+                {user ? (
+                  <Link className={styles.compose} href="/community/new">
+                    Tulis postingan
+                  </Link>
+                ) : null}
+                <Link
+                  aria-label={user ? `Profil ${name}` : "Login ke Peluit"}
+                  className={styles.accountLink}
+                  href={user ? "/profile" : "/login"}
+                >
+                  {user && me?.photo_url ? (
+                    <img alt="" className={styles.avatar} src={me.photo_url} />
+                  ) : user ? (
+                    <span aria-hidden="true" className={styles.avatar}>
+                      {initials}
+                    </span>
+                  ) : (
+                    <span className={styles.loginButton}>Login</span>
+                  )}
+                </Link>
+                {user ? <LogoutButton compact /> : null}
+              </div>
+            </div>
+          </header>
+          <nav
+            aria-label="Navigasi cepat"
+            className={styles.mobileNavigation}
+            data-admin={isAdmin ? "true" : "false"}
+          >
+            {visibleNavigation
+              .filter((item) => item.id !== "profile")
+              .map((item) => (
+                <Link
+                  aria-current={active === item.id ? "page" : undefined}
+                  aria-label={item.label}
+                  className={`${styles.navLink}${active === item.id ? ` ${styles.active}` : ""}`}
+                  href={item.href}
+                  key={item.id}
+                  title={item.label}
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="none"
+                    height="21"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="1.7"
+                    viewBox="0 0 24 24"
+                    width="21"
+                  >
+                    {item.icon}
+                  </svg>
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+          </nav>
+        </>
+      ) : null}
+      <div className={styles.appContent}>{children}</div>
+    </div>
+  );
+}

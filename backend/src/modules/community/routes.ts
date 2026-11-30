@@ -1,6 +1,7 @@
 import type { WorkerApp } from "../../core/worker-app";
 import {
   addPostSchema,
+  banUserSchema,
   createReportSchema,
   createThreadSchema,
   idParamsSchema,
@@ -48,6 +49,34 @@ export async function routes(app: WorkerApp) {
     const input = createReportSchema.parse(request.body);
     return community.createReport(request.user!.id, input);
   });
+
+  app.get<{ Params: { id: string } }>(
+    "/users/:id/ban",
+    { preHandler: app.requireRole("admin") },
+    async (request) => {
+      const { id } = idParamsSchema.parse(request.params);
+      return community.getBanStatus(id);
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/users/:id/ban",
+    { preHandler: app.requireRole("admin") },
+    async (request) => {
+      const { id } = idParamsSchema.parse(request.params);
+      const input = banUserSchema.parse(request.body);
+      return community.banUser(request.user!.id, id, input);
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/users/:id/ban",
+    { preHandler: app.requireRole("admin") },
+    async (request) => {
+      const { id } = idParamsSchema.parse(request.params);
+      return community.unbanUser(request.user!.id, id);
+    },
+  );
 
   app.get("/reports", { preHandler: app.requireRole("admin") }, async (request) => {
     const input = listReportsSchema.parse(request.query);

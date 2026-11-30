@@ -42,8 +42,34 @@ export const uploadSchema = z.object({
   content_type: z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]),
 });
 
+export const verificationRequestSchema = z.object({
+  note: z.string().trim().min(20).max(1000),
+  proof_url: z
+    .string()
+    .url()
+    .max(2000)
+    .refine((value) => new URL(value).protocol === "https:", "Tautan bukti harus menggunakan HTTPS")
+    .nullable()
+    .optional(),
+});
+
+export const listVerificationRequestsSchema = z.object({
+  status: z.enum(["pending", "approved", "rejected"]).default("pending"),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const reviewVerificationRequestSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  rejection_reason: z.string().trim().min(1).max(1000).nullable().optional(),
+});
+
+export const verificationRequestIdSchema = z.object({ id: z.string().uuid() });
+
 export type BootstrapProfileInput = z.infer<typeof bootstrapProfileSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ExperienceInput = z.infer<typeof experienceSchema>;
 export type GalleryItemInput = z.infer<typeof galleryItemSchema>;
 export type UploadInput = z.infer<typeof uploadSchema>;
+export type VerificationRequestInput = z.infer<typeof verificationRequestSchema>;
+export type ListVerificationRequestsInput = z.infer<typeof listVerificationRequestsSchema>;
+export type ReviewVerificationRequestInput = z.infer<typeof reviewVerificationRequestSchema>;

@@ -104,4 +104,10 @@ export const communityApi = {
       params: { id },
       body: input,
     }),
+
+  banUser: (id: string, input: { reason: string; duration_days?: number | null }) =>
+    apiClient.request("POST", "/community/users/:id/ban", { params: { id }, body: input }),
+
+  unbanUser: (id: string) =>
+    apiClient.request("DELETE", "/community/users/:id/ban", { params: { id } }),
 };

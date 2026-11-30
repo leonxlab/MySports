@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
@@ -14,12 +13,13 @@ export type FeedNavItem =
   | "venues"
   | "equipment"
   | "notifications"
-  | "profile";
+  | "profile"
+  | "admin";
 
-const navigation: { id: FeedNavItem; label: string; href: string; icon: ReactNode }[] = [
+export const navigation: { id: FeedNavItem; label: string; href: string; icon: ReactNode }[] = [
   {
     id: "home",
-    label: "Beranda",
+    label: "Jelajah",
     href: "/",
     icon: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   },
@@ -84,6 +84,17 @@ const navigation: { id: FeedNavItem; label: string; href: string; icon: ReactNod
       </>
     ),
   },
+  {
+    id: "admin",
+    label: "Admin",
+    href: "/admin",
+    icon: (
+      <>
+        <path d="M12 3 19 6v5c0 4.5-2.7 8-7 10-4.3-2-7-5.5-7-10V6l7-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+  },
 ];
 
 export function FeedShell({
@@ -99,87 +110,12 @@ export function FeedShell({
   rightPanel?: ReactNode;
   hideCompose?: boolean;
 }) {
-  const { user, me } = useMe();
-  const name = me?.display_name ?? user?.email?.split("@")[0] ?? "Kamu";
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
-  const composeHref = user ? "/community/new" : "/login";
-
   return (
-    <div className={styles.shell}>
-      <aside className={styles.sidebar}>
-        <Link className={styles.brand} href="/" aria-label="Peluit, beranda">
-          <Image
-            alt=""
-            className={styles.brandMark}
-            height={1313}
-            priority
-            src="/brand/peluit-mark.png"
-            width={882}
-          />
-          <span className={styles.brandWord}>ELUIT</span>
-        </Link>
-        <nav aria-label="Navigasi utama" className={styles.navigation}>
-          {navigation.map((item) => (
-            <Link
-              aria-current={activeNav === item.id ? "page" : undefined}
-              aria-label={item.label}
-              className={`${styles.navLink}${activeNav === item.id ? ` ${styles.active}` : ""}`}
-              href={item.href}
-              key={item.id}
-              title={item.label}
-            >
-              <svg
-                aria-hidden="true"
-                fill="none"
-                height="21"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.7"
-                viewBox="0 0 24 24"
-                width="21"
-              >
-                {item.icon}
-              </svg>
-              <span>{item.label}</span>
-            </Link>
-          ))}
-        </nav>
-        {!hideCompose ? (
-          <Link aria-label="Tulis postingan" className={styles.compose} href={composeHref}>
-            <span aria-hidden="true" className={styles.composeIcon}>
-              +
-            </span>
-            <span className={styles.composeLabel}>Tulis postingan</span>
-          </Link>
-        ) : null}
-        <Link
-          aria-label={user ? undefined : "Login ke Peluit"}
-          className={styles.userLink}
-          href={user ? "/profile" : "/login"}
-        >
-          {user ? (
-            <>
-              <span aria-hidden="true" className={styles.avatar}>
-                {initials}
-              </span>
-              <span className={styles.userLabel}>
-                <strong>{name}</strong>
-                <small>{user.email}</small>
-              </span>
-            </>
-          ) : (
-            <span className={styles.loginButton}>Login</span>
-          )}
-        </Link>
-        {user ? <LogoutButton /> : null}
-      </aside>
-
+    <div
+      className={styles.shell}
+      data-active-nav={activeNav ?? ""}
+      data-hide-compose={hideCompose ? "true" : "false"}
+    >
       <section className={styles.center}>
         {header ? <div className={styles.stickyHeader}>{header}</div> : null}
         {children}

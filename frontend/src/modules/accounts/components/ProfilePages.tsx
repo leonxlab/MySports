@@ -8,9 +8,9 @@ import { accountsApi, type GalleryItemInput } from "../api";
 import { useMe } from "./SessionProvider";
 import type { GalleryItem, MeProfile, Sport } from "../types";
 import { VipBadge, VipSubscribeButton } from "@/modules/vip";
-import { EmptyState, FeedShell, PostCard, RightPanel, TabBar } from "@/components/feed";
+import { EmptyState, FeedShell, RightPanel, TabBar } from "@/components/feed";
 import pageStyles from "@/components/feed/FeedPage.module.css";
-import { sampleProfileActivity } from "@/modules/feed/sampleData";
+import profileStyles from "./ProfilePages.module.css";
 
 const sports: { value: Sport; label: string }[] = [
   { value: "basketball", label: "Basket" },
@@ -55,11 +55,13 @@ function ProfilePageShell({
   title = "Profil",
   backHref,
   hideCompose = false,
+  rightPanel,
 }: {
   children: ReactNode;
   title?: string;
   backHref?: string;
   hideCompose?: boolean;
+  rightPanel?: ReactNode;
 }) {
   return (
     <FeedShell
@@ -76,9 +78,11 @@ function ProfilePageShell({
         </div>
       }
       rightPanel={
-        <RightPanel title="Profil Peluit">
-          <p className={pageStyles.muted}>Kelola informasi dan aktivitas olahraga kamu.</p>
-        </RightPanel>
+        rightPanel ?? (
+          <RightPanel title="Profil Peluit">
+            <p className={pageStyles.muted}>Kelola informasi dan aktivitas olahraga kamu.</p>
+          </RightPanel>
+        )
       }
     >
       {children}
@@ -102,54 +106,154 @@ function Message({ error, info }: { error: string | null; info?: string | null }
 function ProfileContent({ profile, editable = false }: { profile: MeProfile; editable?: boolean }) {
   const [activeTab, setActiveTab] = useState("Postingan");
   const tabs = ["Postingan", "Balasan", "Open play", "Alat"];
-  const activities = sampleProfileActivity.filter((item) => item.tab === activeTab);
+  const achievements = [
+    {
+      title: "Profil lengkap",
+      description: "Foto, bio, dan pengalaman sudah terisi",
+      earned: Boolean(profile.photo_path && profile.bio?.trim() && profile.experience.length),
+    },
+    {
+      title: "Jelajah olahraga",
+      description: "Tambahkan pengalaman di dua olahraga",
+      earned: profile.experience.length >= 2,
+    },
+    {
+      title: "Kolektor galeri",
+      description: "Tambahkan item pertama ke galeri",
+      earned: profile.gallery.length > 0,
+    },
+    {
+      title: "Profil terverifikasi",
+      description: "Pengajuan verifikasi disetujui admin",
+      earned: profile.is_verified,
+    },
+  ];
+  const completion = [
+    { label: "Tambahkan bio", done: Boolean(profile.bio?.trim()) },
+    { label: "Tambah pengalaman olahraga", done: profile.experience.length > 0 },
+    { label: "Tambah item galeri", done: profile.gallery.length > 0 },
+  ];
   return (
-    <ProfilePageShell>
-      <main style={styles.main}>
-        <header style={{ alignItems: "center", display: "flex", gap: 16 }}>
-          {profile.photo_url ? (
-            <img
-              alt={`Foto profil ${profile.display_name}`}
-              src={profile.photo_url}
-              style={{ borderRadius: "50%", height: 88, objectFit: "cover", width: 88 }}
-            />
-          ) : (
-            <div
-              aria-label="Belum ada foto profil"
-              role="img"
-              style={{
-                background: "var(--feed-soft)",
-                borderRadius: "50%",
-                height: 88,
-                width: 88,
-              }}
-            />
-          )}
-          <div>
-            <h1 style={{ margin: 0 }}>{profile.display_name}</h1>
-            <p style={{ color: "var(--feed-muted)", margin: "6px 0" }}>
-              Level {profile.level} ·{" "}
-              {profile.roles
-                .filter((role) => role !== "admin")
-                .map((role) =>
-                  role === "user" ? "Pemain" : role === "coach" ? "Coach" : "Pemilik lapangan",
-                )
-                .join(", ")}
-            </p>
-            {/* TODO(integration): accounts profile belum menyediakan status VIP. */}
-            <VipBadge isVip={false} />
-          </div>
+    <ProfilePageShell
+      rightPanel={
+        <RightPanel title="Profil Peluit">
+          <p className={pageStyles.muted}>Kelola informasi dan aktivitas olahraga kamu.</p>
           {editable ? (
-            <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: 12 }}>
-              <VipSubscribeButton />
-              <Link href="/profile/edit">Ubah profil</Link>
-            </div>
+            <section aria-labelledby="completion-title">
+              <h2 id="completion-title">Lengkapi profilmu</h2>
+              <p className={pageStyles.muted}>Profil lengkap membantu orang lain mengenalmu.</p>
+              <progress
+                max={completion.length}
+                value={completion.filter((item) => item.done).length}
+              />
+              <ul className={profileStyles.completionList}>
+                {completion.map((item) => (
+                  <li className={item.done ? profileStyles.completed : ""} key={item.label}>
+                    <span aria-hidden="true">{item.done ? "✓" : "○"}</span>
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
+        </RightPanel>
+      }
+    >
+      <main className={profileStyles.profile}>
+        <header className={profileStyles.hero}>
+          <div aria-hidden="true" className={profileStyles.banner} />
+          <div className={profileStyles.heroBody}>
+            {profile.photo_url ? (
+              <img
+                alt={`Foto profil ${profile.display_name}`}
+                src={profile.photo_url}
+                className={profileStyles.avatar}
+              />
+            ) : (
+              <div
+                aria-label={`Foto profil ${profile.display_name}`}
+                role="img"
+                className={profileStyles.avatar}
+              >
+                {profile.display_name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join("")
+                  .toUpperCase()}
+              </div>
+            )}
+            <div className={profileStyles.identity}>
+              <h1 style={{ margin: 0 }}>{profile.display_name}</h1>
+              {profile.is_verified ? (
+                <span aria-label="Profil terverifikasi" className={profileStyles.verified}>
+                  ✓ Terverifikasi
+                </span>
+              ) : null}
+              <div className={profileStyles.roleRow}>
+                <span className={profileStyles.level}>Level {profile.level}</span>
+                {profile.roles
+                  .filter((role) => role !== "admin")
+                  .map((role) => (
+                    <span className={profileStyles.role} key={role}>
+                      {role === "user" ? "Pemain" : role === "coach" ? "Coach" : "Pemilik lapangan"}
+                    </span>
+                  ))}
+              </div>
+              {/* TODO(integration): accounts profile belum menyediakan status VIP. */}
+              <div style={{ marginTop: 8 }}>
+                <VipBadge isVip={false} />
+              </div>
+            </div>
+            {editable ? (
+              <div className={profileStyles.actions}>
+                <VipSubscribeButton />
+                <Link className={profileStyles.actionLink} href="/profile/edit">
+                  Ubah profil
+                </Link>
+              </div>
+            ) : null}
+          </div>
         </header>
-        {profile.age !== null ? <p>Usia: {profile.age}</p> : null}
-        {profile.bio ? <p>{profile.bio}</p> : null}
-        <section aria-labelledby="experience-title" style={styles.panel}>
-          <h2 id="experience-title">Pengalaman olahraga</h2>
+        {profile.age !== null || profile.bio ? (
+          <div className={profileStyles.about}>
+            {profile.age !== null ? (
+              <p className={profileStyles.muted}>Usia: {profile.age}</p>
+            ) : null}
+            {profile.bio ? <p>{profile.bio}</p> : null}
+          </div>
+        ) : null}
+        {editable ? <VerificationPanel isVerified={profile.is_verified} /> : null}
+        <section aria-labelledby="achievement-title" className={profileStyles.section}>
+          <div className={profileStyles.sectionHeader}>
+            <h2 id="achievement-title">Pencapaian</h2>
+          </div>
+          <div className={profileStyles.achievementGrid}>
+            {achievements.map((achievement) => (
+              <div
+                className={`${profileStyles.achievement} ${
+                  achievement.earned ? profileStyles.earned : profileStyles.locked
+                }`}
+                key={achievement.title}
+              >
+                <strong>
+                  {achievement.earned ? "🏅 " : "🔒 "}
+                  {achievement.title}
+                </strong>
+                <span>{achievement.description}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section aria-labelledby="experience-title" className={profileStyles.section}>
+          <div className={profileStyles.sectionHeader}>
+            <h2 id="experience-title">Pengalaman olahraga</h2>
+            {editable ? (
+              <Link className={profileStyles.sectionLink} href="/profile/edit">
+                Tambah
+              </Link>
+            ) : null}
+          </div>
           {profile.experience.length ? (
             <ul>
               {profile.experience.map((item) => (
@@ -161,19 +265,22 @@ function ProfileContent({ profile, editable = false }: { profile: MeProfile; edi
               ))}
             </ul>
           ) : (
-            <p>Belum ada pengalaman yang ditambahkan.</p>
+            <div className={profileStyles.experienceCard}>
+              Belum ada pengalaman yang ditambahkan.
+            </div>
           )}
         </section>
-        <section aria-labelledby="gallery-title" style={styles.panel}>
-          <h2 id="gallery-title">Galeri</h2>
+        <section aria-labelledby="gallery-title" className={profileStyles.section}>
+          <div className={profileStyles.sectionHeader}>
+            <h2 id="gallery-title">Galeri</h2>
+            {editable ? (
+              <Link className={profileStyles.sectionLink} href="/profile/edit">
+                Tambah
+              </Link>
+            ) : null}
+          </div>
           {profile.gallery.length ? (
-            <div
-              style={{
-                display: "grid",
-                gap: 12,
-                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              }}
-            >
+            <div className={profileStyles.mediaGrid}>
               {profile.gallery.map((item) => (
                 <GalleryCard item={item} key={item.id} />
               ))}
@@ -182,33 +289,125 @@ function ProfileContent({ profile, editable = false }: { profile: MeProfile; edi
             <p>Belum ada item galeri.</p>
           )}
         </section>
-        <section aria-labelledby="activity-title" style={styles.panel}>
-          <h2 id="activity-title">Aktivitas</h2>
+        <section aria-labelledby="activity-title" className={profileStyles.section}>
+          <div className={profileStyles.sectionHeader}>
+            <h2 id="activity-title">Aktivitas</h2>
+          </div>
           <TabBar
             label="Aktivitas profil"
             onChange={setActiveTab}
             tabs={tabs.map((tab) => ({ value: tab, label: tab }))}
             value={activeTab}
           />
-          <p className={pageStyles.inlineMessage}>
-            Data contoh untuk pratinjau. Aktivitas profil belum tersedia dari API.
-          </p>
-          {activities.map((activity) => (
-            <PostCard
-              authorName={activity.authorName}
-              body={activity.body}
-              key={activity.id}
-              sport={activity.sport}
-              time={activity.time}
-              title={activity.title}
-            />
-          ))}
-          {!activities.length ? (
-            <EmptyState title={`Belum ada ${activeTab.toLowerCase()}`} />
-          ) : null}
+          <EmptyState title={`Aktivitas ${activeTab.toLowerCase()} belum tersedia`} />
         </section>
       </main>
     </ProfilePageShell>
+  );
+}
+
+type VerificationStatus = Awaited<ReturnType<typeof accountsApi.getVerificationStatus>>;
+
+function VerificationPanel({ isVerified }: { isVerified: boolean }) {
+  const [status, setStatus] = useState<VerificationStatus | null>(null);
+  const [note, setNote] = useState("");
+  const [proofUrl, setProofUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    accountsApi
+      .getVerificationStatus()
+      .then((result) => {
+        if (active) setStatus(result);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Status gagal dimuat.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await accountsApi.submitVerificationRequest({
+        note,
+        proof_url: proofUrl.trim() || null,
+      });
+      setStatus(await accountsApi.getVerificationStatus());
+      setMessage("Pengajuan terkirim dan menunggu tinjauan admin.");
+      setNote("");
+      setProofUrl("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Pengajuan verifikasi gagal dikirim.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="verification-title" style={styles.panel}>
+      <h2 id="verification-title">Verifikasi profil</h2>
+      {isVerified || status?.is_verified ? (
+        <p role="status">Profil kamu sudah terverifikasi.</p>
+      ) : loading ? (
+        <p role="status">Memeriksa status verifikasi...</p>
+      ) : status?.request?.status === "pending" ? (
+        <p role="status">Pengajuan verifikasi sedang ditinjau admin.</p>
+      ) : (
+        <>
+          {status?.request?.status === "rejected" ? (
+            <p>
+              Pengajuan sebelumnya ditolak
+              {status.request.rejection_reason ? `: ${status.request.rejection_reason}` : "."} Kamu
+              dapat mengirim pengajuan baru.
+            </p>
+          ) : null}
+          <p>
+            Jelaskan alasan pengajuan. Jika perlu, sertakan tautan publik ke bukti yang tidak memuat
+            informasi sensitif.
+          </p>
+          <form onSubmit={submit}>
+            <label style={styles.field}>
+              Alasan pengajuan
+              <textarea
+                required
+                minLength={20}
+                maxLength={1000}
+                onChange={(event) => setNote(event.target.value)}
+                style={styles.input}
+                value={note}
+              />
+            </label>
+            <label style={styles.field}>
+              Tautan bukti (opsional)
+              <input
+                type="url"
+                maxLength={2000}
+                onChange={(event) => setProofUrl(event.target.value)}
+                style={styles.input}
+                value={proofUrl}
+              />
+            </label>
+            <button disabled={saving} style={styles.button} type="submit">
+              {saving ? "Mengirim..." : "Ajukan verifikasi"}
+            </button>
+          </form>
+        </>
+      )}
+      <Message error={error} info={message} />
+    </section>
   );
 }
 

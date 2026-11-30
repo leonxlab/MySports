@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { isLocalDemoMode } from "@/lib/demo-mode";
+import { env } from "@/lib/env";
 import { AuthShell } from "./AuthShell";
 import styles from "./AuthShell.module.css";
 
@@ -72,7 +73,7 @@ export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
       const { error } = await getSupabase().auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: env.siteUrl || window.location.origin,
         },
       });
 

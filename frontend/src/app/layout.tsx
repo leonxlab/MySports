@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppNavigation } from "@/components/AppNavigation";
 import { SessionProvider } from "@/modules/accounts/components/SessionProvider";
 import "./globals.css";
 
@@ -11,7 +12,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id">
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <AppNavigation>{children}</AppNavigation>
+        </SessionProvider>
       </body>
     </html>
   );

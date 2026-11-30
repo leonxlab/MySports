@@ -1,33 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { EmptyState, FeedShell, PostCard, RightPanel, StatusPill, TabBar } from "@/components/feed";
+import { useCallback, useEffect, useState } from "react";
+import {
+  EmptyState,
+  FeedShell,
+  PostCard,
+  RightPanel,
+  StatusPill,
+  TabBar,
+} from "@/components/feed";
 import styles from "@/components/feed/FeedPage.module.css";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
-import type { LoanStatus, SampleEquipmentPost, SampleLoanRequest } from "@/modules/feed/sampleData";
-import { sampleEquipmentPosts } from "@/modules/feed/sampleData";
+import { equipmentApi } from "../api";
+import type { EquipmentItem, EquipmentRequestStatus } from "../types";
 
 type FeedFilter = "all" | "offer" | "request";
-
-function updateRequest(
-  posts: SampleEquipmentPost[],
-  postId: string,
-  requestId: string,
-  status: SampleLoanRequest["status"],
-) {
-  return posts.map((post) =>
-    post.id === postId
-      ? {
-          ...post,
-          status: status === "Dipinjam" ? "Dipinjam" : post.status,
-          requests: post.requests.map((request) =>
-            request.id === requestId ? { ...request, status } : request,
-          ),
-        }
-      : post,
-  );
-}
 
 export function EquipmentFeed({
   mode = "all",
@@ -38,29 +26,80 @@ export function EquipmentFeed({
 }) {
   const { user } = useMe();
   const [filter, setFilter] = useState<FeedFilter>("all");
-  const [posts, setPosts] = useState(sampleEquipmentPosts);
+  const [items, setItems] = useState<EquipmentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [actingId, setActingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const title =
     mode === "mine" ? "Alat saya" : mode === "detail" ? "Detail alat" : "Peminjaman alat";
 
-  const visiblePosts = posts.filter((post) => {
-    if (mode === "mine" && !post.isOwnPost) return false;
-    if (mode === "detail" && post.id !== itemId) return false;
-    return filter === "all" || post.kind === filter;
-  });
+  const fetchItems = useCallback(async () => {
+    if (mode === "detail" && itemId) return [await equipmentApi.getEquipment(itemId)];
+    return equipmentApi.searchEquipment({
+      kind: filter === "all" ? undefined : filter,
+      mine: mode === "mine" ? true : undefined,
+      limit: 50,
+    });
+  }, [filter, itemId, mode]);
 
-  function setPostStatus(id: string, status: LoanStatus) {
-    setPosts((current) => current.map((post) => (post.id === id ? { ...post, status } : post)));
-    setNotice("Status berubah di pratinjau ini saja; belum tersimpan ke server.");
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    fetchItems()
+      .then((result) => {
+        if (active) setItems(result);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Daftar alat gagal dimuat.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchItems]);
+
+  async function reload() {
+    setItems(await fetchItems());
   }
 
-  function setRequestStatus(
-    postId: string,
+  async function requestItem(item: EquipmentItem, period: string, quantity: number) {
+    if (!user || actingId) return;
+    setActingId(item.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await equipmentApi.rentEquipment(item.id, { period, quantity });
+      setNotice("Permintaan pinjam dikirim kepada pemilik alat.");
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Permintaan pinjam gagal dikirim.");
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  async function reviewRequest(
+    itemId: string,
     requestId: string,
-    status: SampleLoanRequest["status"],
+    status: Extract<EquipmentRequestStatus, "approved" | "rejected">,
   ) {
-    setPosts((current) => updateRequest(current, postId, requestId, status));
-    setNotice("Tanggapan berubah di pratinjau ini saja; belum tersimpan ke server.");
+    if (actingId) return;
+    setActingId(requestId);
+    setError(null);
+    setNotice(null);
+    try {
+      await equipmentApi.reviewRequest(itemId, requestId, status);
+      setNotice(status === "approved" ? "Permintaan pinjam disetujui." : "Permintaan pinjam ditolak.");
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Permintaan pinjam gagal diperbarui.");
+    } finally {
+      setActingId(null);
+    }
   }
 
   const header = (
@@ -83,46 +122,48 @@ export function EquipmentFeed({
   const rightPanel = (
     <>
       <RightPanel title="Bagikan alat">
-        <p className={styles.muted}>
-          Tawarkan alat atau lihat permintaan pinjaman dari pemain lain.
-        </p>
+        <p className={styles.muted}>Tawarkan alat atau lihat permintaan pinjaman dari pemain lain.</p>
         <Link className={styles.panelAction} href="/equipment/new">
-          Tawarkan alat
+          Buat postingan alat
         </Link>
-      </RightPanel>
-      <RightPanel title="Tentang data ini">
-        <p className={styles.muted}>
-          Kartu di halaman ini adalah contoh tampilan, bukan penawaran aktif.
-        </p>
+        {user ? (
+          <Link className={styles.panelAction} href="/equipment/mine">
+            Lihat alat saya
+          </Link>
+        ) : null}
       </RightPanel>
     </>
   );
 
   return (
     <FeedShell activeNav="equipment" header={header} rightPanel={rightPanel}>
-      <p className={styles.inlineMessage} role="note">
-        Data contoh: endpoint peminjaman alat masih belum tersedia. Aksi di halaman ini hanya
-        pratinjau dan tidak mengirim permintaan.
-      </p>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
       {notice ? (
         <p className={styles.inlineMessage} role="status">
           {notice}
         </p>
       ) : null}
-      {!visiblePosts.length ? (
+      {loading ? <p role="status">Memuat daftar alat...</p> : null}
+      {!loading && !items.length ? (
         <EmptyState
-          description="Belum ada contoh yang cocok untuk tampilan ini."
+          description="Belum ada penawaran atau permintaan alat yang cocok."
           title="Tidak ada postingan alat"
         />
       ) : null}
-      {visiblePosts.map((post) => (
+      {items.map((item) => (
         <EquipmentPost
-          key={post.id}
-          onChat={() => setNotice("Chat belum tersedia untuk peminjaman alat.")}
-          onRequest={() => setPostStatus(post.id, "Diajukan")}
-          onRequestStatus={(requestId, status) => setRequestStatus(post.id, requestId, status)}
-          post={post}
-          userIsLoggedIn={Boolean(user)}
+          key={item.id}
+          actingId={actingId}
+          item={item}
+          userId={user?.id ?? null}
+          onRequest={(period, quantity) => void requestItem(item, period, quantity)}
+          onRequestStatus={(requestId, status) =>
+            void reviewRequest(item.id, requestId, status)
+          }
         />
       ))}
     </FeedShell>
@@ -130,100 +171,135 @@ export function EquipmentFeed({
 }
 
 function EquipmentPost({
-  post,
-  userIsLoggedIn,
+  item,
+  userId,
+  actingId,
   onRequest,
   onRequestStatus,
-  onChat,
 }: {
-  post: SampleEquipmentPost;
-  userIsLoggedIn: boolean;
-  onRequest: () => void;
-  onRequestStatus: (id: string, status: SampleLoanRequest["status"]) => void;
-  onChat: () => void;
+  item: EquipmentItem;
+  userId: string | null;
+  actingId: string | null;
+  onRequest: (period: string, quantity: number) => void;
+  onRequestStatus: (
+    requestId: string,
+    status: Extract<EquipmentRequestStatus, "approved" | "rejected">,
+  ) => void;
 }) {
-  const title = `${post.kind === "offer" ? "Tawarkan alat" : "Cari pinjaman"} · ${post.itemName}`;
+  const [period, setPeriod] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const isOwner = userId === item.owner_id;
+  const ownRequest = item.requests.find((request) => request.requester_id === userId);
+  const title = `${item.kind === "offer" ? "Penawaran" : "Permintaan"} alat · ${item.name}`;
+
   return (
     <PostCard
-      authorName={post.authorName}
-      body={
-        post.kind === "offer"
-          ? "Menawarkan alat untuk dipinjam."
-          : "Sedang mencari alat untuk dipinjam."
-      }
-      replyHref={`/equipment/${post.id}`}
-      sport={post.sport}
+      authorName={item.owner?.display_name ?? "Pemain"}
+      body={item.description ?? (item.kind === "offer" ? "Menawarkan alat untuk dipinjam." : "Mencari alat untuk dipinjam.")}
+      replyHref={`/equipment/${item.id}`}
+      sport={item.sport ?? ""}
+      time={new Date(item.created_at).toLocaleString("id-ID")}
       title={title}
     >
-      <StatusPill status={post.status} />
+      <StatusPill status={item.active ? "Tersedia" : "Tidak tersedia"} />
       <div className={styles.detailGrid}>
         <div>
           <strong>Kondisi</strong>
-          {post.condition}
+          {item.condition || "Belum disebutkan"}
         </div>
         <div>
           <strong>Jumlah</strong>
-          {post.quantity}
+          {item.quantity}
         </div>
         <div>
           <strong>Periode</strong>
-          {post.period}
+          {item.period}
         </div>
         <div>
           <strong>Lokasi</strong>
-          {post.location}
+          {item.location_label}
         </div>
-        <div>
-          <strong>Biaya</strong>
-          {post.price ? `Rp ${post.price.toLocaleString("id-ID")}` : "Gratis"}
-        </div>
-        <div>
-          <strong>Deposit</strong>
-          {post.deposit ? `Rp ${post.deposit.toLocaleString("id-ID")}` : "Tidak ada"}
-        </div>
+        {item.kind === "offer" ? (
+          <>
+            <div>
+              <strong>Biaya per hari</strong>
+              {item.price_per_day ? `Rp ${item.price_per_day.toLocaleString("id-ID")}` : "Gratis"}
+            </div>
+            <div>
+              <strong>Deposit</strong>
+              {item.deposit ? `Rp ${item.deposit.toLocaleString("id-ID")}` : "Tidak ada"}
+            </div>
+          </>
+        ) : null}
       </div>
-      <div className={styles.cardActions}>
-        {post.kind === "offer" && post.status === "Tersedia" && !post.isOwnPost ? (
-          userIsLoggedIn ? (
-            <button className={styles.primaryAction} onClick={onRequest} type="button">
-              Ajukan pinjam
-            </button>
+      {item.kind === "offer" && !isOwner && item.active ? (
+        userId ? (
+          ownRequest ? (
+            <p className={styles.inlineMessage}>
+              Permintaan kamu: {ownRequest.status === "pending" ? "menunggu" : ownRequest.status}
+            </p>
           ) : (
-            <Link className={styles.primaryAction} href="/login">
-              Masuk untuk mengajukan
-            </Link>
+            <form
+              className={styles.cardActions}
+              onSubmit={(event) => {
+                event.preventDefault();
+                onRequest(period, quantity);
+              }}
+            >
+              <input
+                aria-label={`Periode pinjam untuk ${item.name}`}
+                onChange={(event) => setPeriod(event.target.value)}
+                placeholder="Periode yang diinginkan"
+                required
+                value={period}
+              />
+              <input
+                aria-label={`Jumlah ${item.name}`}
+                max={item.quantity}
+                min={1}
+                onChange={(event) => setQuantity(Number(event.target.value))}
+                required
+                type="number"
+                value={quantity}
+              />
+              <button className={styles.primaryAction} disabled={actingId === item.id} type="submit">
+                {actingId === item.id ? "Mengirim..." : "Ajukan pinjam"}
+              </button>
+            </form>
           )
-        ) : post.kind === "request" ? (
-          <Link className={styles.primaryAction} href="/equipment/new">
-            Tawarkan alat
+        ) : (
+          <Link className={styles.primaryAction} href="/login">
+            Masuk untuk mengajukan
           </Link>
-        ) : null}
-        {userIsLoggedIn ? (
-          <button className={styles.secondaryAction} onClick={onChat} type="button">
-            Chat
-          </button>
-        ) : null}
-      </div>
-      {post.requests.length ? (
+        )
+      ) : null}
+      {item.kind === "request" && !isOwner ? (
+        <Link className={styles.primaryAction} href="/equipment/new">
+          Tawarkan alat
+        </Link>
+      ) : null}
+      {isOwner && item.requests.length ? (
         <section className={styles.section}>
           <h2>Permintaan pinjam</h2>
-          {post.requests.map((request) => (
+          {item.requests.map((request) => (
             <div className={styles.cardActions} key={request.id}>
               <span className={styles.muted}>
-                {request.requester} · {request.requestedAt} · {request.status}
+                {request.requester?.display_name ?? "Pemain"} · {request.period} · {request.status}
               </span>
-              {request.status === "Diajukan" && post.isOwnPost && userIsLoggedIn ? (
+              {request.status === "pending" ? (
                 <>
                   <button
                     className={styles.primaryAction}
-                    onClick={() => onRequestStatus(request.id, "Dipinjam")}
+                    disabled={actingId === request.id}
+                    onClick={() => onRequestStatus(request.id, "approved")}
                     type="button"
                   >
                     Setujui
                   </button>
                   <button
                     className={styles.secondaryAction}
-                    onClick={() => onRequestStatus(request.id, "Ditolak")}
+                    disabled={actingId === request.id}
+                    onClick={() => onRequestStatus(request.id, "rejected")}
                     type="button"
                   >
                     Tolak

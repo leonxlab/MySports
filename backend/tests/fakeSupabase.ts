@@ -24,12 +24,14 @@ export function createFakeSupabase(
     let op: Op = "select";
     let payload: Row | Row[] | null = null;
     let conflict: string[] = [];
+    let headOnly = false;
+    let exactCount = false;
     const preds: ((r: Row) => boolean)[] = [];
     let limitN: number | null = null;
     let orderBy: { col: string; asc: boolean } | null = null;
     let single: "one" | "maybe" | null = null;
 
-    const run = (): { data: unknown; error: unknown } => {
+    const run = (): { data: unknown; error: unknown; count?: number | null } => {
       const rows = tables[table]!;
       const matches = () => rows.filter((r) => preds.every((p) => p(r)));
       let result: Row[] = [];
@@ -70,11 +72,19 @@ export function createFakeSupabase(
           : { data: null, error: { code: "PGRST116", message: "expected one row" } };
       }
       if (single === "maybe") return { data: result[0] ?? null, error: null };
-      return { data: result, error: null };
+      return {
+        data: headOnly ? null : result,
+        error: null,
+        count: exactCount ? result.length : null,
+      };
     };
 
     const builder: any = {
-      select: () => builder,
+      select: (_columns?: string, options?: { count?: string; head?: boolean }) => {
+        exactCount = options?.count === "exact";
+        headOnly = options?.head ?? false;
+        return builder;
+      },
       insert: (v: Row | Row[]) => ((op = "insert"), (payload = v), builder),
       update: (v: Row) => ((op = "update"), (payload = v), builder),
       upsert: (v: Row | Row[], o?: { onConflict?: string }) => (
@@ -82,6 +92,7 @@ export function createFakeSupabase(
       ),
       delete: () => ((op = "delete"), builder),
       eq: (c: string, v: unknown) => (preds.push((r) => r[c] === v), builder),
+      is: (c: string, v: unknown) => (preds.push((r) => r[c] === v), builder),
       neq: (c: string, v: unknown) => (preds.push((r) => r[c] !== v), builder),
       in: (c: string, v: unknown[]) => (preds.push((r) => v.includes(r[c])), builder),
       gte: (c: string, v: unknown) => (preds.push((r) => (r[c] as string) >= (v as string)), builder),

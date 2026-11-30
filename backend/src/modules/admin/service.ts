@@ -1,6 +1,9 @@
 import type { AppContext } from "../../core/context";
 import { AppError } from "../../core/errors";
+import { createAccountsApi } from "../accounts";
 import { createCommunityApi } from "../community";
+import { createRoleRequestsApi } from "../role-requests";
+import { createVenuesApi } from "../venues";
 import { auditCursorSchema, type ListAuditInput } from "./schema";
 
 type AuditCursor = { created_at: string; id: string };
@@ -23,14 +26,24 @@ function decodeCursor(value?: string): AuditCursor | undefined {
 
 export function createAdminService(ctx: AppContext) {
   const { supabase } = ctx;
+  const accounts = createAccountsApi(ctx);
   const community = createCommunityApi(ctx);
+  const roleRequests = createRoleRequestsApi(ctx);
+  const venues = createVenuesApi(ctx);
 
   return {
     async getOverview() {
-      const openReports = await community.countOpenReports();
+      const [pendingRoleRequests, pendingVenues, pendingVerifications, openReports] =
+        await Promise.all([
+          roleRequests.countPending(),
+          venues.countPending(),
+          accounts.countPendingVerificationRequests(),
+          community.countOpenReports(),
+        ]);
       return {
-        pending_role_requests: 0, // TODO(integration): role-requests API belum tersedia.
-        pending_venues: 0, // TODO(integration): venues API belum tersedia.
+        pending_role_requests: pendingRoleRequests,
+        pending_venues: pendingVenues,
+        pending_verifications: pendingVerifications,
         open_content_reports: openReports,
         open_anti_cheat_flags: 0, // TODO(integration): level API belum menyediakan countOpenFlags.
       };

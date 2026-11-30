@@ -8,7 +8,7 @@ Thread diskusi per cabang olahraga, balasan, media, laporan pengguna, dan modera
 | Fase | 1 |
 | Prefix API | `/api/v1/community` |
 | Bergantung pada | accounts, feed (integrasi klasifikasi/sinyal menunggu API feed) |
-| Tabel | `threads`, `thread_posts`, `content_reports` |
+| Tabel | `threads`, `thread_posts`, `content_reports`, `community_bans` |
 | Bucket | `media` (privat; upload signed URL, maksimal 50 MB per file) |
 
 ## Endpoint
@@ -23,6 +23,9 @@ Thread diskusi per cabang olahraga, balasan, media, laporan pengguna, dan modera
 | POST | `/reports` | Laporkan thread atau balasan (maksimal 10 laporan/jam) | login |
 | GET | `/reports` | Antrean laporan berpaginasi; filter status | admin |
 | POST | `/reports/:id/resolve` | Selesaikan/tolak laporan dan opsional sembunyikan target | admin |
+| GET | `/users/:id/ban` | Periksa status ban komunitas | admin |
+| POST | `/users/:id/ban` | Blokir pengguna sementara atau permanen dari membuat konten komunitas | admin |
+| DELETE | `/users/:id/ban` | Cabut ban komunitas aktif | admin |
 
 Pembuatan thread dibatasi 5 per pengguna per jam dan laporan dibatasi 10 per pengguna per jam. **TODO(decision):** konfirmasi nilai batas awal tersebut dengan tim produk. Database membatasi satu laporan per pengguna/target. Isi thread dan balasan dibatasi 5.000 karakter; judul 120 karakter; setiap konten maksimal 10 media. Signed URL berlaku mengikuti konfigurasi Supabase Storage. Bucket `media` sudah dibatasi 50 MB pada migrasi fondasi.
 
@@ -41,6 +44,7 @@ Migrasi awal membuat RLS aktif. Migrasi `20261109141500_community_moderation_ind
 
 - [x] Skema input dan validasi media
 - [x] Service, route, rate limit, paginasi, laporan dan moderasi
+- [x] Ban komunitas sementara/permanen, pencabutan, dan notifikasi pengguna
 - [x] Test service dan akses endpoint publik
 - [x] Halaman komunitas, thread, pembuatan thread, antrean laporan admin
 - [x] README dan status modul

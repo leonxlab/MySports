@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { AppContext } from "../../core/context";
 import { AppError, notFound } from "../../core/errors";
 import { createAccountsApi } from "../accounts";
+import { createNotificationsApi } from "../notifications";
 import {
   type AddPostInput,
+  type BanUserInput,
   type CreateReportInput,
   type CreateThreadInput,
   type ListReportsInput,
@@ -48,6 +50,7 @@ function decodeCursor(value?: string): Cursor | undefined {
 export function createCommunityService(ctx: AppContext) {
   const { supabase } = ctx;
   const accounts = createAccountsApi(ctx);
+  const notifications = createNotificationsApi(ctx);
   const media = () => supabase.storage.from(mediaBucket);
 
   function assertOwnedMedia(userId: string, items: MediaItem[]) {
@@ -98,6 +101,28 @@ export function createCommunityService(ctx: AppContext) {
     if (error) throw error;
     if ((count ?? 0) >= maximum) {
       throw new AppError(429, "RATE_LIMITED", "Batas aktivitas tercapai. Coba lagi nanti.");
+    }
+  }
+
+  async function getActiveBan(userId: string) {
+    const { data, error } = await supabase
+      .from("community_bans")
+      .select("id, user_id, reason, created_at, expires_at")
+      .eq("user_id", userId)
+      .is("revoked_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) return null;
+    return data;
+  }
+
+  async function assertNotBanned(userId: string) {
+    const ban = await getActiveBan(userId);
+    if (ban) {
+      throw new AppError(403, "COMMUNITY_BANNED", "Akun kamu sedang dibatasi dari komunitas");
     }
   }
 
@@ -173,6 +198,7 @@ export function createCommunityService(ctx: AppContext) {
     },
 
     async createThread(userId: string, input: CreateThreadInput) {
+      await assertNotBanned(userId);
       assertOwnedMedia(userId, input.media);
       await checkRateLimit("threads", userId, threadCreationLimitPerHour);
       const { data, error } = await supabase
@@ -229,6 +255,7 @@ export function createCommunityService(ctx: AppContext) {
     },
 
     async addPost(userId: string, threadId: string, input: AddPostInput) {
+      await assertNotBanned(userId);
       assertOwnedMedia(userId, input.media);
       await getThreadRow(threadId);
       const { data, error } = await supabase
@@ -246,6 +273,7 @@ export function createCommunityService(ctx: AppContext) {
     },
 
     async signMedia(userId: string, input: SignMediaInput) {
+      await assertNotBanned(userId);
       const extension = input.file_name.split(".").at(-1)?.toLowerCase();
       if (!extension || !mediaExtensions[input.content_type].includes(extension)) {
         throw new AppError(
@@ -335,11 +363,110 @@ export function createCommunityService(ctx: AppContext) {
         }),
       );
       const last = page.at(-1);
+      const targetAuthorIds = [
+        ...new Set(
+          withTargets.flatMap((report) =>
+            report.target ? [report.target.author.id] : [],
+          ),
+        ),
+      ];
+      const { data: bans, error: bansError } = targetAuthorIds.length
+        ? await supabase
+            .from("community_bans")
+            .select("user_id, expires_at")
+            .in("user_id", targetAuthorIds)
+            .is("revoked_at", null)
+        : { data: [], error: null };
+      if (bansError) throw bansError;
+      const bannedUsers = new Set(
+        (bans ?? [])
+          .filter((ban) => !ban.expires_at || new Date(ban.expires_at).getTime() > Date.now())
+          .map((ban) => ban.user_id as string),
+      );
       return {
-        items: withTargets,
+        items: withTargets.map((report) =>
+          report.target
+            ? {
+                ...report,
+                target: {
+                  ...report.target,
+                  author: {
+                    ...report.target.author,
+                    community_banned: bannedUsers.has(report.target.author.id),
+                  },
+                },
+              }
+            : report,
+        ),
         next_cursor:
           hasMore && last ? encodeCursor({ created_at: last.created_at, id: last.id }) : null,
       };
+    },
+
+    async getBanStatus(userId: string) {
+      const ban = await getActiveBan(userId);
+      return { user_id: userId, banned: Boolean(ban), ban };
+    },
+
+    async banUser(adminId: string, userId: string, input: BanUserInput) {
+      const roles = await accounts.getRoles(userId);
+      if (roles.includes("admin")) {
+        throw new AppError(403, "ADMIN_CANNOT_BE_BANNED", "Akun admin tidak dapat diblokir dari komunitas");
+      }
+      if (await getActiveBan(userId)) {
+        throw new AppError(409, "USER_ALREADY_BANNED", "Pengguna sudah diblokir dari komunitas");
+      }
+      const { error: expiredBanError } = await supabase
+        .from("community_bans")
+        .update({ revoked_at: new Date().toISOString(), revoked_by: adminId })
+        .eq("user_id", userId)
+        .is("revoked_at", null);
+      if (expiredBanError) throw expiredBanError;
+      const expiresAt = input.duration_days
+        ? new Date(Date.now() + input.duration_days * 24 * 60 * 60 * 1000).toISOString()
+        : null;
+      const { data, error } = await supabase
+        .from("community_bans")
+        .insert({
+          user_id: userId,
+          banned_by: adminId,
+          reason: input.reason,
+          expires_at: expiresAt,
+        })
+        .select("id, user_id, reason, created_at, expires_at")
+        .single();
+      if (error?.code === "23505") {
+        throw new AppError(409, "USER_ALREADY_BANNED", "Pengguna sudah diblokir dari komunitas");
+      }
+      if (error) throw error;
+      await notifications.create({
+        user_id: userId,
+        kind: "system",
+        title: "Akses komunitas dibatasi",
+        body: input.reason,
+        href: "/community",
+      });
+      return data;
+    },
+
+    async unbanUser(adminId: string, userId: string) {
+      const { data, error } = await supabase
+        .from("community_bans")
+        .update({ revoked_at: new Date().toISOString(), revoked_by: adminId })
+        .eq("user_id", userId)
+        .is("revoked_at", null)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw notFound("ACTIVE_BAN_NOT_FOUND", "Blokir aktif tidak ditemukan");
+      await notifications.create({
+        user_id: userId,
+        kind: "system",
+        title: "Akses komunitas dipulihkan",
+        body: "Akses akunmu ke komunitas Peluit telah dipulihkan.",
+        href: "/community",
+      });
+      return { user_id: userId, banned: false };
     },
 
     async resolveReport(adminId: string, reportId: string, input: ResolveReportInput) {

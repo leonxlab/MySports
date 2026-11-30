@@ -7,7 +7,7 @@ Owner Lapangan mendaftarkan lapangan, mengatur ketersediaan dan harga. Admin men
 | Pemilik | dev-b (Open play end-to-end) |
 | Fase | 1 |
 | Prefix API | `/api/v1/venues` |
-| Bergantung pada | accounts, role-requests |
+| Bergantung pada | accounts, role-requests, notifications |
 | Tabel | `venues`, `courts`, `court_slots` |
 
 ## Keputusan desain
@@ -45,5 +45,6 @@ Semua endpoint backend sudah berjalan. Frontend belum. Ubah tabel ini bersamaan 
 - [x] `schema.ts` untuk input
 - [x] `service.ts`, `slots.ts` dan test (fungsi murni dites; query Supabase belum punya test integrasi)
 - [x] `routes.ts` (hapus `todo(...)` satu per satu)
+- [x] Notifikasi admin dan pemilik saat pengajuan lapangan diproses
 - [ ] Frontend: `frontend/src/modules/venues`
 - [ ] README ini diperbarui, status di `MODULES.md` diubah

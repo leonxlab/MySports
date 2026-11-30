@@ -78,26 +78,48 @@ export function AdminOverviewPage() {
             gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
           }}
         >
-          <OverviewCard label="Pengajuan role menunggu" value={overview.pending_role_requests} />
-          <OverviewCard label="Lapangan menunggu persetujuan" value={overview.pending_venues} />
-          <OverviewCard label="Laporan komunitas terbuka" value={overview.open_content_reports} />
-          <OverviewCard label="Flag anti-cheat terbuka" value={overview.open_anti_cheat_flags} />
+          <OverviewCard
+            href="/admin/approvals/roles"
+            label="Pengajuan role menunggu"
+            value={overview.pending_role_requests}
+          />
+          <OverviewCard
+            href="/admin/approvals/venues"
+            label="Lapangan menunggu persetujuan"
+            value={overview.pending_venues}
+          />
+          <OverviewCard
+            href="/admin/approvals/verification"
+            label="Pengajuan verifikasi"
+            value={overview.pending_verifications}
+          />
+          <OverviewCard
+            href="/admin/reports"
+            label="Laporan komunitas terbuka"
+            value={overview.open_content_reports}
+          />
+          <OverviewCard
+            href="/admin/flags"
+            label="Flag anti-cheat terbuka"
+            value={overview.open_anti_cheat_flags}
+          />
         </section>
       ) : null}
       <p style={{ color: "#64748b" }}>
-        Hitungan pengajuan role, lapangan, dan anti-cheat akan aktif setelah API modul pemilik
-        tersedia.
+        Pilih kartu untuk membuka daftar pengajuan atau laporan yang terkait.
       </p>
     </main>
   );
 }
 
-function OverviewCard({ label, value }: { label: string; value: number }) {
+function OverviewCard({ href, label, value }: { href: string; label: string; value: number }) {
   return (
-    <article style={styles.panel}>
-      <p style={{ color: "#475569", margin: 0 }}>{label}</p>
-      <strong style={{ display: "block", fontSize: 28, marginTop: 8 }}>{value}</strong>
-    </article>
+    <Link href={href} style={{ color: "inherit", textDecoration: "none" }}>
+      <article style={styles.panel}>
+        <p style={{ color: "#475569", margin: 0 }}>{label}</p>
+        <strong style={{ display: "block", fontSize: 28, marginTop: 8 }}>{value}</strong>
+      </article>
+    </Link>
   );
 }
 

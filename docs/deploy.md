@@ -1,11 +1,11 @@
 # Deploy
 
-| Layanan | Tempat | Folder |
-| --- | --- | --- |
-| Database, auth, storage | Supabase | `supabase/` |
+| Layanan                              | Tempat                            | Folder                   |
+| ------------------------------------ | --------------------------------- | ------------------------ |
+| Database, auth, storage              | Supabase                          | `supabase/`              |
 | Frontend Next.js/OpenNext + API Hono | Satu Cloudflare Worker dan domain | `frontend/` + `backend/` |
-| Realtime WebSocket | Cloudflare Durable Objects | Binding `REALTIME` |
-| YOLO inference | Host GPU lokal/sewa | `yolo-service/` |
+| Realtime WebSocket                   | Cloudflare Durable Objects        | Binding `REALTIME`       |
+| YOLO inference                       | Host GPU lokal/sewa               | `yolo-service/`          |
 
 ## Prasyarat
 
@@ -44,11 +44,14 @@ Untuk build lokal, isi `frontend/.env.local` dengan variabel publik berikut. Jan
 
 ```dotenv
 NEXT_PUBLIC_API_URL=https://<worker-domain>
+NEXT_PUBLIC_SITE_URL=https://<app-domain>
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-key>
 ```
 
 `NEXT_PUBLIC_API_URL` harus origin Worker yang sama, bukan URL API terpisah atau `localhost`. Frontend dan endpoint `/api/v1/*` kemudian berbagi domain. Binding `REALTIME` dan migrasi Durable Object sudah didefinisikan di `frontend/wrangler.jsonc`.
+
+Set `NEXT_PUBLIC_SITE_URL` ke origin produksi sebelum build agar Google OAuth kembali ke domain aplikasi. Di Supabase Auth, tetapkan URL tersebut sebagai Site URL dan tambahkan URL lokal/staging/produksi yang dipakai sebagai Redirect URLs. Pastikan Google OAuth client mengizinkan callback Supabase yang ditampilkan pada konfigurasi provider.
 
 ## Supabase
 
@@ -110,4 +113,4 @@ Uji koneksi outbound dari host GPU ke endpoint Worker menggunakan `x-service-key
 
 ## Catatan status
 
-Backend API kini menggunakan Hono dan entrypoint satu Worker serta Durable Object sudah dikonfigurasi. Deployment production dan integration test Cloudflare/DO tetap perlu diverifikasi. DOKU dan iPaymu belum diimplementasikan; sandbox payment dan uji end-to-end dengan GPU nyata juga belum dilakukan.
+Backend API kini menggunakan Hono dan entrypoint satu Worker serta Durable Object sudah dikonfigurasi. Deployment production dan integration test Cloudflare/DO tetap perlu diverifikasi. DOKU dan iPaymu belum diimplementasikan; sandbox payment dan uji end-to-end dengan GPU nyata juga belum dilakukan. Media masih berada di Supabase Storage; migrasi ke R2 belum dilakukan dan memerlukan bucket R2 serta konfigurasi akses/domain sebelum cutover.

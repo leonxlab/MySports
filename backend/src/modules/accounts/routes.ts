@@ -3,9 +3,13 @@ import {
   bootstrapProfileSchema,
   experienceSchema,
   galleryItemSchema,
+  listVerificationRequestsSchema,
+  reviewVerificationRequestSchema,
   sportSchema,
   updateProfileSchema,
   uploadSchema,
+  verificationRequestSchema,
+  verificationRequestIdSchema,
 } from "./schema";
 import { createAccountsService } from "./service";
 
@@ -23,6 +27,30 @@ export async function routes(app: WorkerApp) {
     const input = updateProfileSchema.parse(request.body);
     return accounts.updateMe(request.user!.id, input);
   });
+
+  app.get("/me/verification", { preHandler: app.requireRole() }, (request) =>
+    accounts.getVerificationStatus(request.user!.id),
+  );
+
+  app.post("/me/verification", { preHandler: app.requireRole() }, async (request) => {
+    const input = verificationRequestSchema.parse(request.body);
+    return accounts.submitVerificationRequest(request.user!.id, input);
+  });
+
+  app.get("/verification-requests", { preHandler: app.requireRole("admin") }, async (request) => {
+    const input = listVerificationRequestsSchema.parse(request.query);
+    return accounts.listVerificationRequests(input);
+  });
+
+  app.post<{ Params: { id: string } }>(
+    "/verification-requests/:id/review",
+    { preHandler: app.requireRole("admin") },
+    async (request) => {
+      const { id } = verificationRequestIdSchema.parse(request.params);
+      const input = reviewVerificationRequestSchema.parse(request.body);
+      return accounts.reviewVerificationRequest(request.user!.id, id, input);
+    },
+  );
 
   app.get<{ Params: { id: string } }>("/:id", { preHandler: app.requireRole() }, (request) =>
     accounts.getPublicProfile(request.params.id),

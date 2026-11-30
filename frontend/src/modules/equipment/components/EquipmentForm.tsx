@@ -1,31 +1,62 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { FeedShell, RightPanel } from "@/components/feed";
 import styles from "@/components/feed/FeedPage.module.css";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
+import { equipmentApi } from "../api";
+import type { EquipmentKind } from "../types";
 
-const sports = ["Badminton", "Basket", "Futsal", "Tennis", "Padel"];
+const sports = [
+  { value: "badminton", label: "Badminton" },
+  { value: "basketball", label: "Basket" },
+  { value: "futsal", label: "Futsal" },
+  { value: "tennis", label: "Tennis" },
+  { value: "padel", label: "Padel" },
+];
 
 export function EquipmentForm() {
   const { user } = useMe();
-  const [kind, setKind] = useState<"offer" | "request">("offer");
-  const [sport, setSport] = useState("Badminton");
+  const router = useRouter();
+  const [kind, setKind] = useState<EquipmentKind>("offer");
+  const [sport, setSport] = useState("badminton");
   const [itemName, setItemName] = useState("");
   const [condition, setCondition] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [period, setPeriod] = useState("");
   const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
   const [price, setPrice] = useState(0);
   const [deposit, setDeposit] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      "Data hanya untuk pratinjau dan belum disimpan. Endpoint peminjaman alat belum tersedia.",
-    );
+    if (!user || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await equipmentApi.createEquipment({
+        kind,
+        sport: sport || null,
+        name: itemName,
+        condition,
+        quantity,
+        period,
+        location,
+        price_per_day: kind === "offer" ? price : 0,
+        deposit: kind === "offer" ? deposit : 0,
+        description: description || null,
+      });
+      router.push("/equipment");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Postingan alat gagal disimpan.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const header = (
@@ -38,9 +69,7 @@ export function EquipmentForm() {
   );
   const rightPanel = (
     <RightPanel title="Pratinjau formulir">
-      <p className={styles.muted}>
-        Endpoint peminjaman alat belum tersedia. Informasi yang diisi tidak dikirim atau disimpan.
-      </p>
+      <p className={styles.muted}>Penawaran dan permintaan akan tampil pada daftar alat.</p>
     </RightPanel>
   );
 
@@ -54,13 +83,12 @@ export function EquipmentForm() {
           </Link>
         </div>
       ) : (
-        <form className={styles.formCard} onSubmit={submit}>
+        <form className={styles.formCard} onSubmit={(event) => void submit(event)}>
           <label className={styles.formField}>
             Jenis postingan
             <select
               onChange={(event) => {
-                setKind(event.target.value as "offer" | "request");
-                setNotice(null);
+                setKind(event.target.value as EquipmentKind);
               }}
               value={kind}
             >
@@ -72,8 +100,8 @@ export function EquipmentForm() {
             Olahraga
             <select onChange={(event) => setSport(event.target.value)} value={sport}>
               {sports.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+                <option key={item.value} value={item.value}>
+                  {item.label}
                 </option>
               ))}
             </select>
@@ -116,6 +144,15 @@ export function EquipmentForm() {
               value={location}
             />
           </label>
+          <label className={styles.formField}>
+            Keterangan tambahan
+            <textarea
+              maxLength={1000}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={3}
+              value={description}
+            />
+          </label>
           {kind === "offer" ? (
             <>
               <label className={styles.formField}>
@@ -138,10 +175,12 @@ export function EquipmentForm() {
               </label>
             </>
           ) : null}
-          <button type="submit">Pratinjau postingan</button>
-          {notice ? (
-            <p className={styles.inlineMessage} role="status">
-              {notice}
+          <button disabled={saving} type="submit">
+            {saving ? "Menyimpan..." : kind === "offer" ? "Tawarkan alat" : "Kirim permintaan"}
+          </button>
+          {error ? (
+            <p className={styles.error} role="alert">
+              {error}
             </p>
           ) : null}
         </form>
