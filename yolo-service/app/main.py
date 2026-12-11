@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.core.detector import registry
+from app.core.detector import registry, segment_processing_sports
 from app.core.device import gpu_info
 from app.live import router as live_router
 from app.modules import load_all
@@ -23,4 +23,11 @@ def gpu():
 
 @app.get("/detectors")
 def detectors():
-    return {"sports": sorted(registry().keys())}
+    sports = sorted(registry().keys())
+    return {
+        # semua cabang terdaftar (model bisa dimuat untuk demo deteksi live)
+        "sports": sports,
+        "liveDetection": sports,
+        # hanya cabang yang benar-benar menghasilkan event dari segmen rekaman
+        "segmentProcessing": segment_processing_sports(),
+    }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ErrorNote, useAction } from "@/modules/payments";
 import type { Sport } from "@/modules/venues";
+import { createActionIds, manualActionKey, replayNotice } from "../actionIds";
 import { scoringApi } from "../api";
 import type { AddEventBody, Scoreboard, Team } from "../types";
 import styles from "./ManualActionPanel.module.css";
@@ -28,7 +29,12 @@ interface Props {
   compact?: boolean;
 }
 
-/** Input skor manual Coach. Selalu tersedia, termasuk saat kamera terputus. */
+/**
+ * Input skor manual Coach. Selalu tersedia, termasuk saat kamera terputus.
+ * Tiap aksi membawa `clientEventId` (actionIds.ts): mengulang aksi yang sama setelah galat jaringan
+ * atau tap ganda tidak menambah poin dua kali. Bila backend menjawab replay, Coach diberi tahu bahwa
+ * tap itu tidak menambah poin (replayNotice), supaya poin baru dengan isi sama tidak hilang diam-diam.
+ */
 export function ManualActionPanel({
   matchId,
   sport,
@@ -39,17 +45,25 @@ export function ManualActionPanel({
 }: Props) {
   const [action, setAction] = useState("");
   const run = useAction();
+  const actionIds = useRef(createActionIds());
+  /** Pemberitahuan replay (B4): tap terakhir tidak menambah poin karena aksinya sudah tercatat. */
+  const [notice, setNotice] = useState<string | null>(null);
 
-  async function send(body: Omit<AddEventBody, "team" | "scorerId" | "action">) {
-    const board = await run.run(() =>
-      scoringApi.addScoreEvent(matchId, {
-        ...body,
-        team,
-        ...(scorerId ? { scorerId } : {}),
-        ...(action ? { action } : {}),
-      }),
-    );
+  async function send(body: Omit<AddEventBody, "team" | "scorerId" | "action" | "clientEventId">) {
+    const full: AddEventBody = {
+      ...body,
+      team,
+      ...(scorerId ? { scorerId } : {}),
+      ...(action ? { action } : {}),
+    };
+    const key = manualActionKey(full);
+    const clientEventId = actionIds.current.idFor(key);
+    setNotice(null);
+    const board = await run.run(() => scoringApi.addScoreEvent(matchId, { ...full, clientEventId }));
     if (board) {
+      // Replay juga di-settle: tap berikutnya dengan isi sama adalah poin baru (id baru).
+      actionIds.current.settle(key);
+      setNotice(replayNotice(board));
       onScored(board);
       setAction("");
     }
@@ -97,6 +111,7 @@ export function ManualActionPanel({
           </button>
         )}
       </div>
+      {notice && <p role="status">{notice}</p>}
       {run.error && <ErrorNote message={run.error} />}
     </fieldset>
   );

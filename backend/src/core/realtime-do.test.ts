@@ -35,7 +35,7 @@ describe("DurableRealtimeClient", () => {
       get: vi.fn(() => ({ fetch })),
     };
     const client = new DurableRealtimeClient(namespace);
-    const request = new Request("https://app.example/api/v1/match/m1/live?token=secret");
+    const request = new Request("https://app.example/api/v1/match/m1/live?ticket=sample");
 
     await client.connect(request, "match:m1");
 

@@ -1,14 +1,17 @@
 import { publishRealtime, type AppContext } from "../../core/context";
 import { AppError, forbidden, notFound } from "../../core/errors";
+import { createPostgresAttemptLimiter, type AttemptLimiter } from "../../core/rate-limit";
 import type { AuthUser } from "../../core/roles";
 import { createMatchApi, type MatchApi } from "../match";
 import { createScoringApi, type ScoringApi } from "../scoring";
 import type { IngestResult } from "../scoring/service";
 import {
-  AttemptLimiter,
   CODE_TTL_MINUTES,
   generateSessionCode,
   isValidSessionCode,
+  JOIN_LIMIT_SCOPE,
+  JOIN_MAX_FAILURES,
+  JOIN_WINDOW_MS,
   normalizeSessionCode,
 } from "./code";
 import {
@@ -128,6 +131,12 @@ const isAdmin = (user: AuthUser) => user.roles.includes("admin");
 const isCamera = (role: DeviceRole | undefined) => role === "camera_home" || role === "camera_away";
 const pgCode = (e: unknown) => (e as { code?: string } | null)?.code;
 
+/** Lama tunggu untuk pesan 429, dibulatkan ke atas: "45 detik" atau "4 menit". */
+export function formatWait(seconds: number): string {
+  const s = Math.max(1, Math.ceil(seconds));
+  return s < 60 ? `${s} detik` : `${Math.ceil(s / 60)} menit`;
+}
+
 /** Peringatan bila kemampuan device di bawah syarat awal. Murni, dites. */
 export function capabilityWarnings(role: DeviceRole, c: CapabilityInput): string[] {
   if (role === "controller") return [];
@@ -177,7 +186,13 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
   const scoring = deps?.scoring ?? createScoringApi(ctx);
   const level = deps?.level ?? pendingLevel;
   const storage = deps?.storage ?? supabaseStorage(ctx);
-  const limiter = deps?.limiter ?? new AttemptLimiter();
+  const limiter =
+    deps?.limiter ??
+    createPostgresAttemptLimiter(db, {
+      scope: JOIN_LIMIT_SCOPE,
+      max: JOIN_MAX_FAILURES,
+      windowMs: JOIN_WINDOW_MS,
+    });
   const now = deps?.now ?? (() => new Date());
 
   async function loadSession(id: string): Promise<SessionRow> {
@@ -323,13 +338,21 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
       user: AuthUser,
       input: JoinSessionInput,
     ): Promise<{ session: SessionView; device: DeviceView }> {
-      if (limiter.isBlocked(user.id)) {
-        throw new AppError(429, "TOO_MANY_ATTEMPTS", "Terlalu banyak kode salah, coba lagi nanti");
+      // Percobaan dicatat di depan secara atomik (cek + catat di satu panggilan SQL) supaya tebakan
+      // paralel tidak melewati batas. Kode yang benar mengembalikan percobaannya sendiri (refund) di
+      // bawah, jadi hanya kode salah yang terhitung. Hitungan sengaja tidak dikosongkan saat kode benar:
+      // kalau dikosongkan, user yang tahu satu kode valid bisa menebak tanpa batas (9 salah, 1 benar, ulangi).
+      // Error database diteruskan: tanpa limiter yang jalan, join ditolak (fail-closed).
+      const attempt = await limiter.consume(user.id);
+      if (!attempt.allowed) {
+        throw new AppError(
+          429,
+          "TOO_MANY_ATTEMPTS",
+          `Terlalu banyak kode salah, coba lagi dalam ${formatWait(attempt.retryAfterSeconds)}`,
+        );
       }
-      const fail = () => {
-        limiter.recordFailure(user.id);
-        return new AppError(404, "SESSION_CODE_INVALID", "Kode sesi salah atau sudah kedaluwarsa");
-      };
+      const fail = () =>
+        new AppError(404, "SESSION_CODE_INVALID", "Kode sesi salah atau sudah kedaluwarsa");
       const code = normalizeSessionCode(input.code);
       if (!isValidSessionCode(code)) throw fail();
       const { data, error } = await db
@@ -337,11 +360,17 @@ export function createDevicesService(ctx: AppContext, deps?: Partial<Dependencie
         .select(SESSION_COLUMNS)
         .eq("pair_code", code)
         .maybeSingle();
-      if (error) throw error;
+      if (error) {
+        // Gagal mengecek kode bukan tebakan salah: kembalikan percobaannya lalu teruskan error aslinya.
+        await limiter.refund(user.id).catch((refundError: unknown) => {
+          console.error("devices.joinSession: refund percobaan gagal setelah error lookup", refundError);
+        });
+        throw error;
+      }
       const s = data as SessionRow | null;
       if (!s || s.status === "closed" || new Date(s.expires_at).getTime() <= now().getTime())
         throw fail();
-      limiter.reset(user.id);
+      await limiter.refund(user.id);
 
       if (input.role === "controller" && s.coach_id !== user.id && !isAdmin(user)) {
         throw forbidden("Controller dipegang Coach sesi ini");

@@ -23,9 +23,13 @@ def mark_done(segment_id: str) -> None:
     ).eq("id", segment_id).execute()
 
 
-def mark_failed(segment_id: str, error: str, attempts: int) -> str:
-    """Kembali ke antrean sampai MAX_ATTEMPTS, setelah itu 'failed'."""
-    final = attempts >= settings.max_attempts
+def mark_failed(segment_id: str, error: str, attempts: int, final: bool = False) -> str:
+    """Kembali ke antrean sampai MAX_ATTEMPTS, setelah itu 'failed'.
+
+    `final=True` untuk error yang tidak boleh dicoba ulang (NonRetryableSegmentError):
+    langsung 'failed' tanpa menunggu MAX_ATTEMPTS.
+    """
+    final = final or attempts >= settings.max_attempts
     get_supabase().table("video_segments").update(
         {
             "status": "failed" if final else "queued",

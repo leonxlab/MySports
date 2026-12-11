@@ -26,7 +26,9 @@ x-common: &common
 services:
   api:
     <<: *common
-    ports: ["8000:8000"]
+    # Hanya loopback host. Untuk akses dari luar pakai Cloudflare Tunnel (lihat README),
+    # jangan publish ke 0.0.0.0.
+    ports: ["127.0.0.1:8000:8000"]
     healthcheck:
       test:
         [
@@ -41,6 +43,10 @@ services:
   worker:
     <<: *common
     command: ["python", "-m", "app.worker"]
+    environment:
+      BADMINTON_YOLO_DIR: /srv/models/badminton-yolo11
+      # Di dalam container harus 0.0.0.0 agar port publish bekerja; host tetap hanya loopback.
+      METRICS_HOST: 0.0.0.0
     ports: ["127.0.0.1:8001:8001"]
     healthcheck:
       test:

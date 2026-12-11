@@ -63,6 +63,15 @@ export interface ScoreEventView {
   createdAt: string;
 }
 
+/**
+ * Respons POST /:matchId/events. `replayed: true` = clientEventId ini sudah tersimpan sebelumnya
+ * (retry atau tap ganda), jadi TIDAK ada poin baru. Klien wajib memberi tahu Coach supaya poin baru
+ * yang kebetulan isinya sama tidak hilang tanpa pesan (audit B4).
+ */
+export interface AddEventResult extends Scoreboard {
+  replayed: boolean;
+}
+
 export interface Scoreboard {
   matchId: string;
   sport: ScoringSport;
@@ -87,6 +96,15 @@ export interface PlayerStats {
   shots: Shots;
   actions: Record<string, number>;
   fouls: number;
+}
+
+/** Baris pelanggaran (tabel fouls) seperti dikembalikan POST /:matchId/fouls. */
+export interface FoulRow {
+  id: string;
+  match_id: string;
+  player_id: string;
+  kind: string | null;
+  created_at: string;
 }
 
 export interface MatchStats {
@@ -126,7 +144,7 @@ export type IngestResult =
     };
 
 export interface Dependencies {
-  match: Pick<MatchApi, "getMatchSettings">;
+  match: Pick<MatchApi, "getMatchSettings" | "assertCanViewMatch">;
   bracket: Pick<BracketApi, "getBracketMatch">;
   accounts: Pick<AccountsApi, "getProfileSummaries">;
 }
@@ -141,6 +159,35 @@ interface Tally {
 }
 
 const isAdmin = (user: AuthUser) => user.roles.includes("admin");
+
+/** Status match yang skornya tidak boleh diubah lagi (audit B5). */
+const CLOSED_MATCH_STATUSES: readonly string[] = ["finished", "cancelled"];
+
+/**
+ * Jumlah percobaan mutasi skor saat versi skor bergeser karena perubahan lain yang bersamaan
+ * (audit B4). Setelah habis: 409 SCORE_CONFLICT.
+ */
+export const SCORE_MUTATION_ATTEMPTS = 3;
+
+/** Hasil fungsi SQL scoring_* (supabase/migrations/20261205090300_scoring_idempotency_and_version.sql). */
+type MutationStatus = "ok" | "conflict" | "duplicate" | "closed" | "not_found";
+const MUTATION_STATUSES: readonly string[] = ["ok", "conflict", "duplicate", "closed", "not_found"];
+
+function pgCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code: unknown }).code)
+    : undefined;
+}
+
+const matchClosed = () =>
+  new AppError(409, "MATCH_CLOSED", "Pertandingan sudah selesai atau dibatalkan, skor tidak bisa diubah");
+const scoreConflict = () =>
+  new AppError(
+    409,
+    "SCORE_CONFLICT",
+    "Skor sedang diubah dari perangkat lain. Muat ulang papan skor lalu coba lagi.",
+  );
+
 const emptyTally = (): Tally => ({
   points: 0,
   shots: { one: 0, two: 0, three: 0 },
@@ -226,8 +273,11 @@ const KIND_OF_AI_TYPE: Record<string, ScoreEventKind | undefined> = {
 
 /**
  * Logika bisnis modul scoring. Aturan ditulis di sini, bukan di routes.ts.
- * Tabel milik modul ini: score_events, fouls, player_match_stats.
- * Tabel matches hanya dibaca (cabang per match untuk statistik user).
+ * Tabel milik modul ini: score_events, fouls, player_match_stats, score_versions.
+ * Tabel matches hanya dibaca (cabang per match untuk statistik user; status match di fungsi SQL
+ * scoring_lock_open_match). Mutasi skor terhitung lewat fungsi SQL scoring_* dengan versi skor
+ * (optimistic concurrency) dan clientEventId (idempotensi), lihat withScoreVersion. Pelanggaran dan
+ * poin pemain lewat scoring_add_foul / scoring_set_player_points (cek status match atomik, B5).
  *
  * TODO(decision): memadukan skor manual dengan hasil AI yang menyusul (pertanyaan #4). Sekarang
  * kejadian dihitung menurut urutan masuk (`created_at`); `source`, `status`, dan `occurred_at_ms`
@@ -249,6 +299,123 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
   function assertCoach(user: AuthUser, summary: MatchSummary) {
     if (summary.createdBy !== user.id && !isAdmin(user)) {
       throw forbidden("Hanya Coach match ini yang boleh mengubah skor");
+    }
+  }
+
+  /** B5: skor, pelanggaran, dan poin pemain tidak bisa diubah setelah match finished/cancelled. */
+  function assertOpen(summary: MatchSummary) {
+    if (CLOSED_MATCH_STATUSES.includes(summary.status)) throw matchClosed();
+  }
+
+  /**
+   * Versi skor match (tabel score_versions; tanpa baris = 0). WAJIB dibaca SEBELUM kejadian dimuat:
+   * bila ada perubahan di antara kedua baca, versi yang dikirim ke fungsi SQL sudah usang dan
+   * hasilnya conflict (aman). Urutan sebaliknya bisa memvalidasi data lama dengan versi baru.
+   */
+  async function loadVersion(matchId: string): Promise<number> {
+    const { data, error } = await db
+      .from("score_versions")
+      .select("version")
+      .eq("match_id", matchId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? Number((data as { version: number | string }).version) : 0;
+  }
+
+  /** Panggil fungsi SQL scoring_* dan baca hasil jsonb-nya. `status` yang tidak dikenal dianggap galat. */
+  async function callMutationResult(
+    fn: string,
+    args: Record<string, unknown>,
+  ): Promise<{ status: MutationStatus } & Record<string, unknown>> {
+    const { data, error } = await db.rpc(fn, args);
+    if (error) throw error;
+    const status = (data as { status?: unknown } | null)?.status;
+    if (typeof status === "string" && MUTATION_STATUSES.includes(status)) {
+      return data as { status: MutationStatus } & Record<string, unknown>;
+    }
+    throw new Error(`${fn} mengembalikan hasil yang tidak dikenal: ${JSON.stringify(data)}`);
+  }
+
+  async function callMutation(fn: string, args: Record<string, unknown>): Promise<MutationStatus> {
+    return (await callMutationResult(fn, args)).status;
+  }
+
+  /**
+   * Penulisan tanpa versi skor (pelanggaran, poin pemain) lewat fungsi SQL yang mengecek status match
+   * di bawah kunci FOR SHARE dalam transaksi yang sama (B5 atomik terhadap finish/cancel).
+   */
+  async function writeOpenMatch(fn: string, args: Record<string, unknown>) {
+    const result = await callMutationResult(fn, args);
+    if (result.status === "closed") throw matchClosed();
+    if (result.status === "not_found") throw notFound("MATCH_NOT_FOUND", "Match tidak ditemukan");
+    if (result.status !== "ok") {
+      throw new Error(`${fn} mengembalikan status yang tidak berlaku: ${result.status}`);
+    }
+    return result;
+  }
+
+  /**
+   * Optimistic concurrency (B4): tiap percobaan memuat ulang match, versi, dan kejadian, memvalidasi
+   * dengan aturan skor, lalu memanggil fungsi SQL dengan versi tersebut. `conflict` = ada mutasi lain
+   * di antaranya, ulangi dari awal; setelah SCORE_MUTATION_ATTEMPTS kali: 409 SCORE_CONFLICT.
+   */
+  async function withScoreVersion(attempt: () => Promise<MutationStatus>): Promise<"ok" | "duplicate"> {
+    for (let i = 0; i < SCORE_MUTATION_ATTEMPTS; i++) {
+      const status = await attempt();
+      if (status === "ok" || status === "duplicate") return status;
+      if (status === "closed") throw matchClosed();
+      if (status === "not_found") throw notFound("MATCH_NOT_FOUND", "Match tidak ditemukan");
+    }
+    throw scoreConflict();
+  }
+
+  /**
+   * Kejadian manual yang sudah tersimpan dengan clientEventId ini (replay retry atau double tap).
+   * Id yang sama dengan isi berbeda adalah bug klien: ditolak, bukan diam-diam dianggap sama.
+   * "Isi sama" = jenis, tim, poin, pencetak, dan label aksi sama; sama dengan manualActionKey di
+   * frontend/src/modules/scoring/actionIds.ts.
+   */
+  async function findClientEvent(
+    matchId: string,
+    clientEventId: string,
+    expected: { kind: ScoreEventKind; team: Team; points: number; scorerId: string | null; action: string | null },
+  ): Promise<boolean> {
+    const { data, error } = await db
+      .from("score_events")
+      .select("id, team, points, scorer_id, detail")
+      .eq("match_id", matchId)
+      .eq("client_event_id", clientEventId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return false;
+    const row = data as Pick<EventRow, "id" | "team" | "points" | "scorer_id" | "detail">;
+    const kind = row.detail?.kind ?? "point";
+    if (
+      kind !== expected.kind ||
+      row.team !== expected.team ||
+      row.points !== expected.points ||
+      (row.scorer_id ?? null) !== expected.scorerId ||
+      (row.detail?.action ?? null) !== expected.action
+    ) {
+      throw new AppError(
+        409,
+        "CLIENT_EVENT_ID_REUSED",
+        "clientEventId ini sudah dipakai untuk input skor yang berbeda",
+      );
+    }
+    return true;
+  }
+
+  /**
+   * B11: pemain untuk poin manual dan pelanggaran harus peserta bracket match (home/away).
+   * Match manual tanpa bracket belum punya daftar pemain, jadi perilaku lama dipertahankan
+   * (hanya dicek oleh foreign key ke profiles). Lihat README.
+   */
+  async function assertPlayerInMatch(summary: MatchSummary, playerId: string) {
+    if (!summary.bracketMatchId) return;
+    const bm = await bracket.getBracketMatch(summary.bracketMatchId);
+    if (!bm.home.includes(playerId) && !bm.away.includes(playerId)) {
+      throw new AppError(400, "PLAYER_NOT_IN_MATCH", "Pemain bukan peserta pertandingan ini");
     }
   }
 
@@ -393,56 +560,108 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
   }
 
   return {
-    /** Papan skor: skor dihitung ulang dari kejadian terhitung, plus antrean usulan AI. */
+    /**
+     * Papan skor: skor dihitung ulang dari kejadian terhitung, plus antrean usulan AI.
+     * Tanpa cek akses: untuk pemakaian internal dan modul lain. Endpoint memakai viewScoreboard.
+     */
     getScoreboard,
+
+    /** GET /:matchId. B3: hanya user yang boleh melihat match (match.assertCanViewMatch). */
+    async viewScoreboard(user: AuthUser, matchId: string): Promise<Scoreboard> {
+      await match.assertCanViewMatch(user, matchId);
+      return getScoreboard(matchId);
+    },
+
+    /** GET /:matchId/stats. B3: hanya user yang boleh melihat match. */
+    async viewMatchStats(user: AuthUser, matchId: string): Promise<MatchStats> {
+      await match.assertCanViewMatch(user, matchId);
+      return getMatchStats(matchId);
+    },
 
     /** Reset papan skor tanpa menghapus audit: semua kejadian aktif ditandai voided. */
     async resetScoreboard(user: AuthUser, matchId: string): Promise<Scoreboard> {
-      const summary = await match.getMatchSettings(matchId);
-      assertCoach(user, summary);
-      const { error } = await db
-        .from("score_events")
-        .update({ status: "voided", confirmed_by: user.id })
-        .eq("match_id", matchId)
-        .in("status", ["suggested", "confirmed", "corrected"]);
-      if (error) throw error;
+      await withScoreVersion(async () => {
+        const summary = await match.getMatchSettings(matchId);
+        assertCoach(user, summary);
+        assertOpen(summary);
+        const version = await loadVersion(matchId);
+        return callMutation("scoring_reset_events", {
+          p_match_id: matchId,
+          p_expected_version: version,
+          p_confirmed_by: user.id,
+        });
+      });
       return broadcast(matchId);
     },
 
     /** Untuk modul match dan devices. */
     getScoreSnapshot: getScoreboard,
 
+    /** Tanpa cek akses: untuk pemakaian internal. Endpoint memakai viewMatchStats. */
     getMatchStats,
 
     async addScoreEvent(
       user: AuthUser,
       matchId: string,
       input: AddEventInput,
-    ): Promise<Scoreboard> {
-      const summary = await match.getMatchSettings(matchId);
-      assertCoach(user, summary);
+    ): Promise<AddEventResult> {
       const points = input.kind === "basket_made" ? input.points! : 1;
       const event = toScoreEvent(input.kind, input.team, points);
-      const rows = await loadEvents(matchId);
-      validate(summary, [
-        ...rows.filter((r) => COUNTED.includes(r.status)).map(rowToScoreEvent),
-        event,
-      ]);
-      await assertScorerInTeam(summary, input.team, input.scorerId);
-
-      const { error } = await db.from("score_events").insert({
-        match_id: matchId,
+      const expected = {
+        kind: input.kind,
         team: input.team,
         points,
-        scorer_id: input.scorerId ?? null,
-        source: "manual",
-        status: "confirmed",
-        detail: { kind: input.kind, ...(input.action ? { action: input.action } : {}) },
-        occurred_at_ms: input.occurredAtMs ?? null,
-        confirmed_by: user.id,
+        scorerId: input.scorerId ?? null,
+        action: input.action ?? null,
+      };
+      const outcome = await withScoreVersion(async () => {
+        const summary = await match.getMatchSettings(matchId);
+        assertCoach(user, summary);
+        // Replay (retry jaringan / double tap) dicek sebelum status match: aksi yang sudah tersimpan
+        // tetap dibalas papan skor walau match baru saja ditutup.
+        if (
+          input.clientEventId &&
+          (await findClientEvent(matchId, input.clientEventId, expected))
+        ) {
+          return "duplicate";
+        }
+        assertOpen(summary);
+        const version = await loadVersion(matchId);
+        const rows = await loadEvents(matchId);
+        validate(summary, [
+          ...rows.filter((r) => COUNTED.includes(r.status)).map(rowToScoreEvent),
+          event,
+        ]);
+        await assertScorerInTeam(summary, input.team, input.scorerId);
+
+        let status: MutationStatus;
+        try {
+          status = await callMutation("scoring_add_event", {
+            p_match_id: matchId,
+            p_expected_version: version,
+            p_client_event_id: input.clientEventId ?? null,
+            p_team: input.team,
+            p_points: points,
+            p_scorer_id: input.scorerId ?? null,
+            p_detail: { kind: input.kind, ...(input.action ? { action: input.action } : {}) },
+            p_occurred_at_ms: input.occurredAtMs ?? null,
+            p_confirmed_by: user.id,
+          });
+        } catch (e) {
+          // Cadangan: fungsi SQL sudah menangkap pelanggaran indeks unik (match_id, client_event_id)
+          // sebagai `duplicate`. Bila tetap lolos sebagai 23505, artinya sama: sudah tersimpan.
+          if (!input.clientEventId || pgCode(e) !== "23505") throw e;
+          status = "duplicate";
+        }
+        if (status === "duplicate" && input.clientEventId) {
+          // Request kembar yang menang balapan: pastikan isinya sama (bila beda, CLIENT_EVENT_ID_REUSED).
+          // Baris tidak terlihat (mis. transaksi kembar dibatalkan) = ulangi dari awal.
+          const stored = await findClientEvent(matchId, input.clientEventId, expected);
+          return stored ? "duplicate" : "conflict";
+        }
+        return status;
       });
-      if (error) throw error;
-      return broadcast(matchId);
+      return { ...(await broadcast(matchId)), replayed: outcome === "duplicate" };
     },
 
     /** Konfirmasi atau koreksi kejadian. Usulan basket dari AI wajib dipilih poinnya (2 atau 3). */
@@ -451,59 +670,87 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
       eventId: string,
       input: ReviewEventInput,
     ): Promise<Scoreboard> {
-      const row = await loadEvent(eventId);
-      const summary = await match.getMatchSettings(row.match_id);
-      assertCoach(user, summary);
-      if (row.status === "voided")
-        throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
-      if (input.action === "confirm" && row.status !== "suggested") {
-        throw new AppError(409, "EVENT_NOT_SUGGESTED", "Hanya usulan AI yang bisa dikonfirmasi");
-      }
+      const { match_id: matchId } = await loadEvent(eventId);
+      await withScoreVersion(async () => {
+        const summary = await match.getMatchSettings(matchId);
+        assertCoach(user, summary);
+        assertOpen(summary);
+        const version = await loadVersion(matchId);
+        const rows = await loadEvents(matchId);
+        // Baris kejadian diambil dari muatan SETELAH versi dibaca, bukan dari loadEvent di atas.
+        const row = rows.find((r) => r.id === eventId);
+        if (!row) throw notFound("SCORE_EVENT_NOT_FOUND", "Kejadian skor tidak ditemukan");
+        if (row.status === "voided")
+          throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
+        if (input.action === "confirm" && row.status !== "suggested") {
+          throw new AppError(409, "EVENT_NOT_SUGGESTED", "Hanya usulan AI yang bisa dikonfirmasi");
+        }
 
-      const kind = row.detail?.kind ?? "point";
-      const team = input.team ?? row.team;
-      if (!team) throw new AppError(400, "TEAM_REQUIRED", "Pilih tim pencetak");
-      if (kind === "basket_made" && row.detail?.points_unconfirmed && input.points === undefined) {
-        throw new AppError(400, "POINTS_REQUIRED", "Pilih 2 atau 3 poin untuk tembakan ini");
-      }
-      if (kind !== "basket_made" && input.points !== undefined && input.points !== 1) {
-        throw new AppError(400, "POINTS_NOT_ALLOWED", "Poin hanya bisa dipilih untuk basket");
-      }
-      const points = kind === "basket_made" ? (input.points ?? row.points) : 1;
-      const scorerId = input.scorerId === undefined ? row.scorer_id : input.scorerId;
-      // Memilih tim atau 2/3 poin adalah bagian normal dari konfirmasi usulan AI, jadi tetap "confirmed".
-      // "corrected" = Coach sengaja mengoreksi lewat action "correct".
-      const status: Status = input.action === "correct" ? "corrected" : "confirmed";
+        const kind = row.detail?.kind ?? "point";
+        const team = input.team ?? row.team;
+        if (!team) throw new AppError(400, "TEAM_REQUIRED", "Pilih tim pencetak");
+        if (kind === "basket_made" && row.detail?.points_unconfirmed && input.points === undefined) {
+          throw new AppError(400, "POINTS_REQUIRED", "Pilih 2 atau 3 poin untuk tembakan ini");
+        }
+        if (kind !== "basket_made" && input.points !== undefined && input.points !== 1) {
+          throw new AppError(400, "POINTS_NOT_ALLOWED", "Poin hanya bisa dipilih untuk basket");
+        }
+        const points = kind === "basket_made" ? (input.points ?? row.points) : 1;
+        const scorerId = input.scorerId === undefined ? row.scorer_id : input.scorerId;
+        // Memilih tim atau 2/3 poin adalah bagian normal dari konfirmasi usulan AI, jadi tetap "confirmed".
+        // "corrected" = Coach sengaja mengoreksi lewat action "correct".
+        const status: Status = input.action === "correct" ? "corrected" : "confirmed";
 
-      const rows = await loadEvents(row.match_id);
-      const counted = rows
-        .filter((r) => r.id === row.id || COUNTED.includes(r.status))
-        .map((r) => (r.id === row.id ? toScoreEvent(kind, team, points) : rowToScoreEvent(r)));
-      validate(summary, counted);
-      await assertScorerInTeam(summary, team, scorerId);
+        const counted = rows
+          .filter((r) => r.id === row.id || COUNTED.includes(r.status))
+          .map((r) => (r.id === row.id ? toScoreEvent(kind, team, points) : rowToScoreEvent(r)));
+        validate(summary, counted);
+        await assertScorerInTeam(summary, team, scorerId);
 
-      const detail: EventDetail = { ...(row.detail ?? {}) };
-      delete detail.points_unconfirmed;
-      const { error } = await db
-        .from("score_events")
-        .update({ team, points, scorer_id: scorerId, status, detail, confirmed_by: user.id })
-        .eq("id", row.id);
-      if (error) throw error;
-      return broadcast(row.match_id);
+        const detail: EventDetail = { ...(row.detail ?? {}) };
+        delete detail.points_unconfirmed;
+        return callMutation("scoring_update_event", {
+          p_match_id: matchId,
+          p_expected_version: version,
+          p_event_id: row.id,
+          p_expected_status: row.status,
+          p_team: team,
+          p_points: points,
+          p_scorer_id: scorerId,
+          p_status: status,
+          p_detail: detail,
+          p_confirmed_by: user.id,
+        });
+      });
+      return broadcast(matchId);
     },
 
     async voidScoreEvent(user: AuthUser, eventId: string): Promise<Scoreboard> {
-      const row = await loadEvent(eventId);
-      const summary = await match.getMatchSettings(row.match_id);
-      assertCoach(user, summary);
-      if (row.status === "voided")
-        throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
-      const { error } = await db
-        .from("score_events")
-        .update({ status: "voided", confirmed_by: user.id })
-        .eq("id", row.id);
-      if (error) throw error;
-      return broadcast(row.match_id);
+      const { match_id: matchId } = await loadEvent(eventId);
+      await withScoreVersion(async () => {
+        const summary = await match.getMatchSettings(matchId);
+        assertCoach(user, summary);
+        assertOpen(summary);
+        const version = await loadVersion(matchId);
+        const rows = await loadEvents(matchId);
+        const row = rows.find((r) => r.id === eventId);
+        if (!row) throw notFound("SCORE_EVENT_NOT_FOUND", "Kejadian skor tidak ditemukan");
+        if (row.status === "voided")
+          throw new AppError(409, "EVENT_VOIDED", "Kejadian sudah dibatalkan");
+        return callMutation("scoring_update_event", {
+          p_match_id: matchId,
+          p_expected_version: version,
+          p_event_id: row.id,
+          p_expected_status: row.status,
+          p_team: row.team,
+          p_points: row.points,
+          p_scorer_id: row.scorer_id,
+          p_status: "voided",
+          p_detail: row.detail ?? {},
+          p_confirmed_by: user.id,
+        });
+      });
+      return broadcast(matchId);
     },
 
     /** Isi atau koreksi poin peserta secara langsung (bila AI tidak menangkap). Menimpa jumlah dari kejadian. */
@@ -515,34 +762,34 @@ export function createScoringService(ctx: AppContext, deps?: Partial<Dependencie
     ): Promise<MatchStats> {
       const summary = await match.getMatchSettings(matchId);
       assertCoach(user, summary);
-      const { error } = await db
-        .from("player_match_stats")
-        .upsert(
-          { match_id: matchId, user_id: playerId, points: input.points, stats: input.stats ?? {} },
-          { onConflict: "match_id,user_id" },
-        );
-      if (error) throw error;
+      assertOpen(summary);
+      await assertPlayerInMatch(summary, playerId);
+      // assertOpen di atas memberi galat cepat; fungsi SQL mengecek ulang secara atomik.
+      await writeOpenMatch("scoring_set_player_points", {
+        p_match_id: matchId,
+        p_user_id: playerId,
+        p_points: input.points,
+        p_stats: input.stats ?? {},
+      });
       const stats = await getMatchStats(matchId);
       await publishRealtime(ctx, `match:${matchId}`, { type: "stats", stats });
       return stats;
     },
 
-    async addFoul(user: AuthUser, matchId: string, input: FoulInput) {
+    async addFoul(user: AuthUser, matchId: string, input: FoulInput): Promise<FoulRow> {
       const summary = await match.getMatchSettings(matchId);
       assertCoach(user, summary);
-      const { data, error } = await db
-        .from("fouls")
-        .insert({ match_id: matchId, player_id: input.playerId, kind: input.kind ?? null })
-        .select("id, match_id, player_id, kind, created_at")
-        .single();
-      if (error) throw error;
-      const foul = data as {
-        id: string;
-        match_id: string;
-        player_id: string;
-        kind: string | null;
-        created_at: string;
-      };
+      assertOpen(summary);
+      await assertPlayerInMatch(summary, input.playerId);
+      const result = await writeOpenMatch("scoring_add_foul", {
+        p_match_id: matchId,
+        p_player_id: input.playerId,
+        p_kind: input.kind ?? null,
+      });
+      const foul = result.foul as FoulRow | undefined;
+      if (!foul || typeof foul.id !== "string") {
+        throw new Error(`scoring_add_foul tidak mengembalikan baris pelanggaran: ${JSON.stringify(result)}`);
+      }
       await publishRealtime(ctx, `match:${matchId}`, { type: "foul", foul });
       return foul;
     },

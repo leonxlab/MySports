@@ -1,6 +1,6 @@
-import { resolveUser } from "./auth";
+import { createHash } from "node:crypto";
+import { resolveUserById } from "./auth";
 import type { AppContext } from "./context";
-import { AppError, forbidden } from "./errors";
 import type { AuthUser } from "./roles";
 import type { WorkerApp } from "./worker-app";
 
@@ -46,11 +46,59 @@ export const WS_CLOSE_FORBIDDEN = 4403;
 
 export interface LiveRouteOptions {
   /**
-   * Cek akses tambahan per kanal setelah token valid, misalnya hanya peserta match.
-   * Tanpa ini, semua user yang login boleh subscribe.
+   * Cek akses tambahan per kanal setelah tiket valid, misalnya hanya peserta match.
+   * Dijalankan tepat sekali saat connect, dengan data terbaru. Tanpa ini, semua user yang
+   * memegang tiket sah untuk kanal tersebut boleh subscribe.
    * TODO(decision): siapa yang boleh menonton kanal match dan sesi device.
    */
   authorize?: (user: AuthUser, params: Record<string, string>) => boolean | Promise<boolean>;
+}
+
+/** Tiket = 32 byte acak dalam base64url (43 karakter, tanpa padding). */
+const TICKET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** Hash tiket yang disimpan di realtime_tickets.token_hash. Tiket polos tidak pernah disimpan. */
+export function hashRealtimeTicket(ticket: string): string {
+  return createHash("sha256").update(ticket, "utf8").digest("hex");
+}
+
+export type LiveAuthResult =
+  | { ok: true; user: AuthUser; channel: string }
+  | { ok: false; code: typeof WS_CLOSE_UNAUTHORIZED | typeof WS_CLOSE_FORBIDDEN; reason: string };
+
+/**
+ * Validasi koneksi WebSocket: pakai tiket `?ticket=` (sekali pakai, terikat kanal, 60 detik)
+ * untuk kanal hasil channelOf(params), lalu jalankan options.authorize.
+ * `?token=` (token Supabase di URL) sengaja tidak didukung lagi karena bocor ke log proxy/CDN.
+ * Galat database dilempar (bukan dianggap tiket salah) supaya tidak tersembunyi.
+ */
+export async function authorizeLiveConnection(
+  ctx: AppContext,
+  query: Record<string, unknown> | undefined,
+  params: Record<string, string>,
+  channelOf: (params: Record<string, string>) => string,
+  options: LiveRouteOptions = {},
+): Promise<LiveAuthResult> {
+  const ticket = typeof query?.ticket === "string" ? query.ticket : undefined;
+  if (!ticket || !TICKET_PATTERN.test(ticket)) {
+    return { ok: false, code: WS_CLOSE_UNAUTHORIZED, reason: "unauthorized" };
+  }
+
+  const channel = channelOf(params);
+  const { data: userId, error } = await ctx.supabase.rpc("realtime_ticket_consume", {
+    p_token_hash: hashRealtimeTicket(ticket),
+    p_channel: channel,
+  });
+  if (error) throw error;
+  if (typeof userId !== "string" || userId.length === 0) {
+    return { ok: false, code: WS_CLOSE_UNAUTHORIZED, reason: "unauthorized" };
+  }
+
+  const user = await resolveUserById(ctx, userId);
+  if (options.authorize && !(await options.authorize(user, params))) {
+    return { ok: false, code: WS_CLOSE_FORBIDDEN, reason: "forbidden" };
+  }
+  return { ok: true, user, channel };
 }
 
 interface WorkerWebSocket {
@@ -82,7 +130,11 @@ function closeWebSocket(code: number, reason: string): Response {
   } as ResponseInit & { webSocket: WorkerWebSocket });
 }
 
-/** Klien mengirim token Supabase lewat `?token=` karena WebSocket browser tidak memasang Authorization. */
+/**
+ * Rute WebSocket. Klien minta tiket dulu lewat POST /api/v1/realtime/tickets { channel },
+ * lalu membuka `<path>?ticket=<tiket>`. Tiket tidak sah, kedaluwarsa, sudah dipakai, atau untuk
+ * kanal lain: ditutup 4401. Ditolak options.authorize: ditutup 4403.
+ */
 export function liveRoute(
   app: WorkerApp,
   path: string,
@@ -91,19 +143,8 @@ export function liveRoute(
 ) {
   app.registerLiveRoute(path, async (request) => {
     const params = request.params as Record<string, string>;
-    const token = typeof request.query.token === "string" ? request.query.token : undefined;
-    let user: AuthUser;
-    try {
-      user = await resolveUser(app.ctx, token);
-    } catch (error) {
-      if (error instanceof AppError && error.status === 401) {
-        return closeWebSocket(WS_CLOSE_UNAUTHORIZED, "unauthorized");
-      }
-      throw error;
-    }
-    if (options.authorize && !(await options.authorize(user, params))) {
-      return closeWebSocket(WS_CLOSE_FORBIDDEN, "forbidden");
-    }
-    return app.ctx.realtime.connect(request.raw, channelOf(params));
+    const result = await authorizeLiveConnection(app.ctx, request.query, params, channelOf, options);
+    if (!result.ok) return closeWebSocket(result.code, result.reason);
+    return app.ctx.realtime.connect(request.raw, result.channel);
   });
 }

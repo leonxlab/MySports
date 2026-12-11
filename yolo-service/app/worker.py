@@ -3,6 +3,8 @@
 import logging
 import signal
 import socket
+from collections.abc import Callable
+from pathlib import Path
 from threading import Event
 from uuid import UUID, uuid4
 
@@ -10,6 +12,7 @@ from app.core.backend_client import post_events
 from app.core.config import settings
 from app.core.detector import SegmentContext, SportDetector, registry
 from app.core.device import resolve_device
+from app.core.errors import DetectorNotImplemented, SessionSportMissing, SportNotSupported
 from app.core.events import DetectionEvent
 from app.core.supabase_client import get_supabase
 from app.modules import load_all
@@ -57,16 +60,39 @@ def build_context(segment: dict) -> SegmentContext:
             .data
         )
         match_sport = match["sport"]
-    # TODO(integration): devices migration belum menambahkan sport sesi dan start_offset_ms.
+    # device_sessions.sport nullable (migrasi 20261112100000); sport match lebih diutamakan.
+    sport = match_sport or session.get("sport")
+    if not sport:
+        # Jangan menebak cabang: detektor yang salah akan diam-diam menghasilkan event keliru.
+        raise SessionSportMissing("session has no sport (neither match nor session)")
     return SegmentContext(
         segment_id=UUID(segment["id"]),
         session_id=UUID(segment["session_id"]),
         match_id=UUID(session["match_id"]) if session.get("match_id") else None,
         camera="home" if device["role"] == "camera_home" else "away",
-        sport=match_sport or session.get("sport") or "basketball",
+        sport=sport,
         start_offset_ms=event_context_offset(segment),
         calibration=session.get("calibration") or {},
     )
+
+
+def make_detector_loader(device: str, models_dir: Path) -> Callable[[str], SportDetector]:
+    """Muat detektor sekali per cabang; tolak cabang yang belum bisa memproses segmen."""
+    detectors: dict[str, SportDetector] = {}
+
+    def load_detector(sport: str) -> SportDetector:
+        if sport not in detectors:
+            detector_type = registry().get(sport)
+            if detector_type is None:
+                raise SportNotSupported(f"unsupported sport: {sport}")
+            if not detector_type.segment_processing_implemented:
+                # Cek sebelum load() supaya bobot tidak dimuat ke GPU untuk segmen yang pasti gagal.
+                raise DetectorNotImplemented(f"{sport} segment processing is not implemented")
+            detectors[sport] = detector_type(device, models_dir)
+            detectors[sport].load()
+        return detectors[sport]
+
+    return load_detector
 
 
 def main() -> None:
@@ -76,16 +102,7 @@ def main() -> None:
     log.info("worker started", extra={"worker_id": worker_id, "device": device})
     settings.tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    detectors: dict[str, SportDetector] = {}
-
-    def load_detector(sport: str) -> SportDetector:
-        if sport not in detectors:
-            detector_type = registry().get(sport)
-            if detector_type is None:
-                raise ValueError(f"unsupported sport: {sport}")
-            detectors[sport] = detector_type(device, settings.models_dir)
-            detectors[sport].load()
-        return detectors[sport]
+    load_detector = make_detector_loader(device, settings.models_dir)
 
     metrics = Metrics()
     worker = SegmentWorker(
@@ -98,11 +115,14 @@ def main() -> None:
         load_detector=load_detector,
         measure_activity=measure_activity,
         metrics=metrics,
+        gpu_memory_release_fraction=settings.gpu_memory_release_fraction,
     )
     stop = Event()
     signal.signal(signal.SIGTERM, lambda _signum, _frame: stop.set())
     signal.signal(signal.SIGINT, lambda _signum, _frame: stop.set())
-    metrics_server, metrics_thread = start_metrics_server(metrics, queue)
+    metrics_server, metrics_thread = start_metrics_server(
+        metrics, queue, host=settings.metrics_host
+    )
     try:
         run_worker(worker, queue, stop, settings.poll_interval_seconds)
     finally:

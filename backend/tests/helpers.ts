@@ -5,6 +5,7 @@ import { TestRealtimeHub } from "./realtime-hub";
 
 export const testEnv: Env = {
   NODE_ENV: "test",
+  APP_ENV: "development",
   PORT: 0,
   CORS_ORIGINS: "http://localhost:3000",
   SUPABASE_URL: "http://127.0.0.1:54321",

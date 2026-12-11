@@ -241,11 +241,26 @@ export class LxPayGateway implements PaymentGateway {
   }
 }
 
-/** Pilih gateway dari env: "fake" (dev/test) atau "lxpay" (QRIS LeonXLab). */
+/**
+ * Pilih gateway dari env: "fake" (dev/test) atau "lxpay" (QRIS LeonXLab).
+ * Melempar Error bila konfigurasi tidak valid; service memetakannya ke
+ * 503 PAYMENT_PROVIDER_NOT_CONFIGURED saat gateway pertama kali dipakai
+ * (bukan saat boot), jadi app tetap hidup walau gateway salah konfigurasi.
+ */
 export function createGateway(
-  env: Pick<Env, "PAYMENT_PROVIDER" | "PAYMENT_WEBHOOK_SECRET" | "LXPAY_API_KEY" | "LXPAY_WEBHOOK_SECRET" | "LXPAY_BASE_URL">,
+  env: Pick<
+    Env,
+    "APP_ENV" | "PAYMENT_PROVIDER" | "PAYMENT_WEBHOOK_SECRET" | "LXPAY_API_KEY" | "LXPAY_WEBHOOK_SECRET" | "LXPAY_BASE_URL"
+  >,
 ) {
-  if (env.PAYMENT_PROVIDER === "fake") return new FakeGateway(env.PAYMENT_WEBHOOK_SECRET);
+  if (env.PAYMENT_PROVIDER === "fake") {
+    // Gateway tiruan menandai lunas dari webhook bertanda tangan secret lokal:
+    // tidak boleh aktif di production (audit B12). Diperlakukan "belum dikonfigurasi".
+    if (env.APP_ENV === "production") {
+      throw new Error('PAYMENT_PROVIDER "fake" tidak diizinkan saat APP_ENV=production.');
+    }
+    return new FakeGateway(env.PAYMENT_WEBHOOK_SECRET);
+  }
   if (env.PAYMENT_PROVIDER === "lxpay") {
     return new LxPayGateway(env.LXPAY_API_KEY, env.LXPAY_WEBHOOK_SECRET, env.LXPAY_BASE_URL || undefined);
   }

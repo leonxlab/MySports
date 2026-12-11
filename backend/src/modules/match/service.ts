@@ -67,11 +67,14 @@ const COLUMNS =
   "id, bracket_match_id, created_by, sport, settings, runtime, status, elapsed_seconds, started_at, finished_at";
 
 const isAdmin = (user: AuthUser) => user.roles.includes("admin");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Logika bisnis modul match. Aturan ditulis di sini, bukan di routes.ts.
  * Tabel milik modul ini: matches.
- * Tabel open_plays hanya dibaca (untuk memeriksa pemilik open play dari bracket match).
+ * Dibaca saja (rules.md: query read-only ke tabel modul lain): open_plays (pemilik open play),
+ * open_play_participants (peserta terkonfirmasi), device_sessions + session_devices (device yang
+ * dipasang untuk match ini). Pemain per sisi diambil lewat createBracketApi().getBracketMatch.
  */
 export function createMatchService(ctx: AppContext, deps?: Dependencies) {
   const db = ctx.supabase;
@@ -116,6 +119,72 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
 
   function assertOwner(user: AuthUser, row: Row) {
     if (row.created_by !== user.id && !isAdmin(user)) throw forbidden("Match ini bukan milikmu");
+  }
+
+  /** Bracket match di balik match ini, atau null bila sudah tidak ada (404 dari bracket = bukan galat). */
+  async function bracketMatchOrNull(bracketMatchId: string) {
+    try {
+      return await bracket.getBracketMatch(bracketMatchId);
+    } catch (e) {
+      if (e instanceof AppError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * Siapa yang boleh MELIHAT match (detail, papan skor, statistik, WebSocket kanal match):
+   * admin, pembuat match, Coach open play di balik bracket match, pemain di bracket match itu
+   * (home/away), peserta open play berstatus confirmed, dan user yang memegang device di sesi
+   * device untuk match ini. Urutan cek dari yang paling murah; berhenti di cek pertama yang lolos.
+   */
+  async function viewerAllowed(user: AuthUser, row: Row): Promise<boolean> {
+    if (isAdmin(user) || row.created_by === user.id) return true;
+
+    if (row.bracket_match_id) {
+      const bm = await bracketMatchOrNull(row.bracket_match_id);
+      if (bm) {
+        if (bm.home.includes(user.id) || bm.away.includes(user.id)) return true;
+        const { data: op, error: opErr } = await db
+          .from("open_plays")
+          .select("coach_id")
+          .eq("id", bm.openPlayId)
+          .maybeSingle();
+        if (opErr) throw opErr;
+        if (op && (op as { coach_id: string }).coach_id === user.id) return true;
+        const { data: participant, error: pErr } = await db
+          .from("open_play_participants")
+          .select("user_id")
+          .eq("open_play_id", bm.openPlayId)
+          .eq("user_id", user.id)
+          .eq("status", "confirmed")
+          .maybeSingle();
+        if (pErr) throw pErr;
+        if (participant) return true;
+      }
+    }
+
+    const { data: sessions, error: sErr } = await db
+      .from("device_sessions")
+      .select("id")
+      .eq("match_id", row.id);
+    if (sErr) throw sErr;
+    const sessionIds = ((sessions ?? []) as { id: string }[]).map((s) => s.id);
+    if (sessionIds.length === 0) return false;
+    const { data: devices, error: dErr } = await db
+      .from("session_devices")
+      .select("id")
+      .in("session_id", sessionIds)
+      .eq("user_id", user.id)
+      .limit(1);
+    if (dErr) throw dErr;
+    return ((devices ?? []) as unknown[]).length > 0;
+  }
+
+  /** Muat match lalu pastikan user boleh melihatnya: 404 bila tidak ada, 403 bila tidak berhak. */
+  async function loadViewable(user: AuthUser, id: string): Promise<Row> {
+    const row = await load(id);
+    if (!(await viewerAllowed(user, row))) throw forbidden("Kamu tidak punya akses ke pertandingan ini");
+    return row;
   }
 
   const publish = (v: MatchView) =>
@@ -219,8 +288,26 @@ export function createMatchService(ctx: AppContext, deps?: Dependencies) {
       return view(data as Row);
     },
 
-    async get(id: string): Promise<MatchView> {
-      return view(await load(id));
+    /** Detail match untuk user yang berhak melihat (lihat viewerAllowed). */
+    async get(user: AuthUser, id: string): Promise<MatchView> {
+      return view(await loadViewable(user, id));
+    },
+
+    /**
+     * Untuk WebSocket dan modul lain: true bila user boleh melihat match. Match yang tidak ada = false
+     * (WS ditutup 4403, tidak membocorkan keberadaan). Galat database tetap dilempar.
+     */
+    async canViewMatch(user: AuthUser, id: string): Promise<boolean> {
+      if (!UUID.test(id)) return false;
+      const { data, error } = await db.from("matches").select(COLUMNS).eq("id", id).maybeSingle();
+      if (error) throw error;
+      if (!data) return false;
+      return viewerAllowed(user, data as Row);
+    },
+
+    /** Untuk modul scoring (endpoint baca): 404 bila match tidak ada, 403 bila tidak berhak. */
+    async assertCanViewMatch(user: AuthUser, id: string): Promise<void> {
+      await loadViewable(user, id);
     },
 
     /** Edit setting hanya sebelum match dimulai, supaya aturan tidak berubah di tengah permainan. */

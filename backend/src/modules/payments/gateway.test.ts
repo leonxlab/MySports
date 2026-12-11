@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AppContext } from "../../core/context";
+import { createFakeSupabase } from "../../../tests/fakeSupabase";
+import { testEnv } from "../../../tests/helpers";
 import { createGateway, FAKE_SIGNATURE_HEADER, FakeGateway, LxPayGateway, signFake, signLxPay } from "./gateway";
+import { createPaymentsService } from "./service";
 
 const secret = "test-secret";
 const body = JSON.stringify({ gatewayRef: "fake_1", status: "paid", amount: 105_000 });
@@ -175,16 +179,17 @@ describe("LxPayGateway.createCharge dan getTransaction", () => {
 describe("createGateway", () => {
   it("fake butuh secret", () => {
     expect(() =>
-      createGateway({ PAYMENT_PROVIDER: "fake", PAYMENT_WEBHOOK_SECRET: "", LXPAY_API_KEY: "", LXPAY_WEBHOOK_SECRET: "", LXPAY_BASE_URL: "" }),
+      createGateway({ APP_ENV: "development", PAYMENT_PROVIDER: "fake", PAYMENT_WEBHOOK_SECRET: "", LXPAY_API_KEY: "", LXPAY_WEBHOOK_SECRET: "", LXPAY_BASE_URL: "" }),
     ).toThrow();
     expect(
-      createGateway({ PAYMENT_PROVIDER: "fake", PAYMENT_WEBHOOK_SECRET: secret, LXPAY_API_KEY: "", LXPAY_WEBHOOK_SECRET: "", LXPAY_BASE_URL: "" }).name,
+      createGateway({ APP_ENV: "development", PAYMENT_PROVIDER: "fake", PAYMENT_WEBHOOK_SECRET: secret, LXPAY_API_KEY: "", LXPAY_WEBHOOK_SECRET: "", LXPAY_BASE_URL: "" }).name,
     ).toBe("fake");
   });
 
   it("lxpay butuh api key dan webhook secret, lalu aktif bila lengkap", () => {
     expect(() =>
       createGateway({
+        APP_ENV: "development",
         PAYMENT_PROVIDER: "lxpay",
         PAYMENT_WEBHOOK_SECRET: "",
         LXPAY_API_KEY: "",
@@ -194,6 +199,7 @@ describe("createGateway", () => {
     ).toThrow();
     expect(
       createGateway({
+        APP_ENV: "development",
         PAYMENT_PROVIDER: "lxpay",
         PAYMENT_WEBHOOK_SECRET: "",
         LXPAY_API_KEY: "xpk_live_test",
@@ -205,7 +211,68 @@ describe("createGateway", () => {
 
   it("penyedia lain belum didukung", () => {
     expect(() =>
-      createGateway({ PAYMENT_PROVIDER: "undecided", PAYMENT_WEBHOOK_SECRET: "", LXPAY_API_KEY: "", LXPAY_WEBHOOK_SECRET: "", LXPAY_BASE_URL: "" }),
+      createGateway({ APP_ENV: "development", PAYMENT_PROVIDER: "undecided", PAYMENT_WEBHOOK_SECRET: "", LXPAY_API_KEY: "", LXPAY_WEBHOOK_SECRET: "", LXPAY_BASE_URL: "" }),
     ).toThrow(/belum didukung/);
+  });
+});
+
+// Regresi audit B12: gateway tiruan tidak boleh aktif di production.
+describe("createGateway guard APP_ENV=production", () => {
+  const fakeEnv = {
+    PAYMENT_PROVIDER: "fake",
+    PAYMENT_WEBHOOK_SECRET: secret,
+    LXPAY_API_KEY: "",
+    LXPAY_WEBHOOK_SECRET: "",
+    LXPAY_BASE_URL: "",
+  };
+
+  it("menolak fake saat production walau secret terisi", () => {
+    expect(() => createGateway({ ...fakeEnv, APP_ENV: "production" })).toThrow(/tidak diizinkan/);
+  });
+
+  it("fake tetap boleh di development dan staging", () => {
+    expect(createGateway({ ...fakeEnv, APP_ENV: "development" }).name).toBe("fake");
+    expect(createGateway({ ...fakeEnv, APP_ENV: "staging" }).name).toBe("fake");
+  });
+
+  it("lxpay tetap aktif di production", () => {
+    expect(
+      createGateway({
+        APP_ENV: "production",
+        PAYMENT_PROVIDER: "lxpay",
+        PAYMENT_WEBHOOK_SECRET: "",
+        LXPAY_API_KEY: "xpk_live_test",
+        LXPAY_WEBHOOK_SECRET: secret,
+        LXPAY_BASE_URL: "",
+      }).name,
+    ).toBe("lxpay");
+  });
+
+  it("service menjawab 503 PAYMENT_PROVIDER_NOT_CONFIGURED, tanpa membuat baris payments", async () => {
+    const fake = createFakeSupabase({
+      fee_settings: [{ id: 1, model: "payer_fee", percent: 5 }],
+      open_plays: [{ id: "op1", coach_id: "coach", price: 1000, status: "open" }],
+      open_play_participants: [{ open_play_id: "op1", user_id: "player", status: "pending_payment" }],
+      payments: [],
+    });
+    const ctx = {
+      supabase: fake.db,
+      env: { ...testEnv, APP_ENV: "production", PAYMENT_PROVIDER: "fake", PAYMENT_WEBHOOK_SECRET: secret },
+    } as unknown as AppContext;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const service = createPaymentsService(ctx);
+      for (let i = 0; i < 2; i += 1) {
+        await expect(
+          service.createCheckout({ payerId: "player", targetType: "open_play", targetId: "op1" }),
+        ).rejects.toMatchObject({ status: 503, code: "PAYMENT_PROVIDER_NOT_CONFIGURED" });
+      }
+      expect(fake.tables.payments).toHaveLength(0);
+      // Penyebab tidak dibuang: operator melihat alasan penolakan di log, sekali per instance.
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(String(errorSpy.mock.calls[0]?.[1])).toMatch(/tidak diizinkan saat APP_ENV=production/);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

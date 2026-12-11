@@ -2,14 +2,16 @@
 
 import { ErrorNote, Loading, useLoad } from "@/modules/payments";
 import { scoringApi } from "../api";
-import { useScoreboard } from "../useScoreboard";
+import { SCOREBOARD_FORBIDDEN_MESSAGE, useScoreboard } from "../useScoreboard";
 import { ScoreboardView } from "./ScoreboardView";
 
 /** Halaman hasil match: papan skor dan statistik per pemain. */
 export function MatchResult({ matchId }: { matchId: string }) {
-  const { board, error, loading } = useScoreboard(matchId);
+  const { board, error, loading, forbidden } = useScoreboard(matchId);
   const stats = useLoad(() => scoringApi.getMatchStats(matchId), [matchId]);
 
+  // 403 dari backend (bukan Coach, pemain, atau peserta terkonfirmasi): satu pesan jelas, tanpa statistik.
+  if (forbidden) return <ErrorNote message={SCOREBOARD_FORBIDDEN_MESSAGE} />;
   if (loading) return <Loading />;
   if (!board) return <ErrorNote message={error ?? "Papan skor tidak tersedia"} />;
 

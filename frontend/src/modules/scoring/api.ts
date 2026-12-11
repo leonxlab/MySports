@@ -1,13 +1,14 @@
 import { apiClient } from "@/lib/api-client";
-import { env } from "@/lib/env";
-import { getAccessToken } from "@/lib/supabase";
+import { connectRealtime, type RealtimeStatus } from "@/lib/realtime";
 import type {
   AddEventBody,
+  AddEventResult,
   Foul,
   MatchStats,
   PlayerPointsBody,
   ReviewEventBody,
   Scoreboard,
+  ScoringLiveMessage,
   UserSportStats,
 } from "./types";
 
@@ -26,7 +27,7 @@ export const scoringApi = {
     apiClient.request<MatchStats>("GET", "/scoring/:matchId/stats", { params: { matchId } }),
   /** Input skor manual [coach] */
   addScoreEvent: (matchId: string, body: AddEventBody) =>
-    apiClient.request<Scoreboard>("POST", "/scoring/:matchId/events", { params: { matchId }, body }),
+    apiClient.request<AddEventResult>("POST", "/scoring/:matchId/events", { params: { matchId }, body }),
   /** Catat pelanggaran [coach] */
   addFoul: (matchId: string, body: { playerId: string; kind?: string }) =>
     apiClient.request<Foul>("POST", "/scoring/:matchId/fouls", { params: { matchId }, body }),
@@ -42,10 +43,20 @@ export const scoringApi = {
   /** Batalkan kejadian skor [coach] */
   voidScoreEvent: (eventId: string) =>
     apiClient.request<Scoreboard>("DELETE", "/scoring/events/:eventId", { params: { eventId } }),
-  /** URL WebSocket kanal match dengan token login (?token=, lihat backend core/realtime.ts). */
-  async liveUrl(matchId: string): Promise<string> {
-    const token = await getAccessToken();
-    const base = `${env.apiUrl.replace(/^http/, "ws")}/api/v1/match/${encodeURIComponent(matchId)}/live`;
-    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
-  },
+  /**
+   * Langganan WebSocket kanal match (skor) dengan tiket sekali pakai dan sambung ulang otomatis
+   * (lib/realtime.ts). Mengembalikan fungsi berhenti.
+   */
+  subscribeLive: (
+    matchId: string,
+    onMessage: (msg: ScoringLiveMessage) => void,
+    onStatus?: (status: RealtimeStatus) => void,
+  ) =>
+    connectRealtime({
+      channel: `match:${matchId}`,
+      path: `/match/${encodeURIComponent(matchId)}/live`,
+      // Bentuk pesan ditentukan backend (scoring/types.ts ScoringLiveMessage); pemanggil tetap memeriksa `type`.
+      onMessage: (msg) => onMessage(msg as ScoringLiveMessage),
+      onStatus,
+    }),
 };

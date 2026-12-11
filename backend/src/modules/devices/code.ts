@@ -25,32 +25,9 @@ export function isValidSessionCode(code: string): boolean {
 }
 
 /**
- * Batas percobaan kode salah per user dalam jendela waktu. Disimpan di memori proses (cukup untuk
- * satu proses. TODO(decision): pindah ke tabel bila backend berjalan di beberapa instance.
+ * Batas percobaan kode salah per user: 10 kali dalam 10 menit (sliding window).
+ * Hitungan disimpan di Postgres lewat core/rate-limit.ts supaya berlaku di semua isolate Worker (audit B9).
  */
-export class AttemptLimiter {
-  private failures = new Map<string, number[]>();
-
-  constructor(
-    private readonly max = 10,
-    private readonly windowMs = 10 * 60 * 1000,
-  ) {}
-
-  private recent(key: string, now: number) {
-    const list = (this.failures.get(key) ?? []).filter((t) => now - t < this.windowMs);
-    this.failures.set(key, list);
-    return list;
-  }
-
-  isBlocked(key: string, now = Date.now()): boolean {
-    return this.recent(key, now).length >= this.max;
-  }
-
-  recordFailure(key: string, now = Date.now()) {
-    this.recent(key, now).push(now);
-  }
-
-  reset(key: string) {
-    this.failures.delete(key);
-  }
-}
+export const JOIN_MAX_FAILURES = 10;
+export const JOIN_WINDOW_MS = 10 * 60 * 1000;
+export const JOIN_LIMIT_SCOPE = "devices:join";

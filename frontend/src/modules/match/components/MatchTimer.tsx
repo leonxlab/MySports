@@ -3,7 +3,7 @@
 import { ErrorNote, formatDuration, Loading, SPORT_LABEL } from "@/modules/payments";
 import { FocusShell, focusStyles } from "@/components/feed";
 import type { MatchStatus } from "../types";
-import { useLiveMatch } from "../useLiveMatch";
+import { MATCH_FORBIDDEN_MESSAGE, useLiveMatch } from "../useLiveMatch";
 
 const STATUS_LABEL: Record<MatchStatus, string> = {
   scheduled: "Belum mulai",
@@ -20,7 +20,13 @@ const PAUSE_LABEL = {
 
 /** Tampilan timer langsung untuk semua pengguna (hanya baca). */
 export function MatchTimer({ id }: { id: string }) {
-  const { match, seconds, error, loading } = useLiveMatch(id);
+  const { match, seconds, error, loading, forbidden } = useLiveMatch(id);
+  if (forbidden)
+    return (
+      <FocusShell title="Pertandingan" exitHref="/open-play" status="Tidak ada akses">
+        <ErrorNote message={MATCH_FORBIDDEN_MESSAGE} />
+      </FocusShell>
+    );
   if (loading)
     return (
       <FocusShell title="Pertandingan" exitHref="/open-play" status="Memuat">

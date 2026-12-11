@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppContext } from "../../core/context";
 import type { AppError } from "../../core/errors";
 import type { AuthUser } from "../../core/roles";
+import { createPostgresAttemptLimiter } from "../../core/rate-limit";
 import { createFakeSupabase } from "../../../tests/fakeSupabase";
-import { AttemptLimiter } from "./code";
+import { JOIN_LIMIT_SCOPE, JOIN_MAX_FAILURES, JOIN_WINDOW_MS } from "./code";
 import type { DetectionEvent } from "./schema";
-import { capabilityWarnings, createDevicesService } from "./service";
+import { capabilityWarnings, createDevicesService, formatWait } from "./service";
 
 const coach: AuthUser = { id: "coach", roles: ["user", "coach"] };
 const cam: AuthUser = { id: "cam", roles: ["user"] };
@@ -13,8 +14,46 @@ const cam2: AuthUser = { id: "cam2", roles: ["user"] };
 const NOW = new Date("2026-11-12T08:00:00Z");
 const MATCH = "11111111-1111-4111-8111-111111111111";
 
-function setup(fileSize: number | null = 1000) {
-  const fake = createFakeSupabase({ device_sessions: [], session_devices: [], video_segments: [] });
+type RpcHandler = (args: Record<string, unknown>) => unknown;
+
+/**
+ * Tiruan fungsi SQL core_rate_limit_consume/refund (sliding window) untuk fake rpc.
+ * `store` bisa dibagi beberapa klien untuk meniru beberapa isolate Worker yang memakai Postgres yang sama.
+ */
+function rateLimitRpc(store = new Map<string, number[]>(), clock = () => NOW.getTime()): Record<string, RpcHandler> {
+  return {
+    core_rate_limit_consume: (args) => {
+      const key = args.p_key as string;
+      const max = args.p_max as number;
+      const windowMs = (args.p_window_seconds as number) * 1000;
+      const now = clock();
+      const hits = (store.get(key) ?? []).filter((t) => t > now - windowMs);
+      if (hits.length >= max) {
+        store.set(key, hits);
+        return [{ allowed: false, retry_after_seconds: Math.ceil((hits[hits.length - max]! + windowMs - now) / 1000) }];
+      }
+      store.set(key, [...hits, now]);
+      return [{ allowed: true, retry_after_seconds: 0 }];
+    },
+    core_rate_limit_refund: (args) => {
+      const key = args.p_key as string;
+      store.set(key, (store.get(key) ?? []).slice(0, -1));
+      return null;
+    },
+  };
+}
+
+interface SetupOptions {
+  rpc?: Record<string, RpcHandler>;
+  /** false: pakai limiter bawaan service (dari ctx.supabase) tanpa injeksi. */
+  injectLimiter?: boolean;
+}
+
+function setup(fileSize: number | null = 1000, options: SetupOptions = {}) {
+  const fake = createFakeSupabase(
+    { device_sessions: [], session_devices: [], video_segments: [] },
+    options.rpc ?? rateLimitRpc(),
+  );
   const publish = vi.fn();
   const ctx = { supabase: fake.db, realtime: { publish, subscribe: vi.fn() } } as unknown as AppContext;
   const scoring = {
@@ -33,7 +72,9 @@ function setup(fileSize: number | null = 1000) {
     scoring: scoring as never,
     level: level as never,
     storage,
-    limiter: new AttemptLimiter(3, 60_000),
+    ...(options.injectLimiter === false
+      ? {}
+      : { limiter: createPostgresAttemptLimiter(fake.db as never, { scope: JOIN_LIMIT_SCOPE, max: 3, windowMs: 60_000 }) }),
     now: () => NOW,
   });
   return { svc, fake, publish, scoring, level, storage };
@@ -79,6 +120,114 @@ describe("pairing", () => {
 
     fake.tables.device_sessions![0]!.expires_at = "2026-11-12T07:00:00Z";
     expect(await code(svc.joinSession(cam2, { code: s.code!, role: "camera_home" }))).toBe("SESSION_CODE_INVALID");
+  });
+
+  // Regresi B9: limiter dulu disimpan di memori isolate, jadi isolate lain mulai dari nol.
+  it("batas percobaan berlaku lintas isolate karena hitungan ada di Postgres", async () => {
+    const shared = new Map<string, number[]>();
+    const isolateA = setup(1000, { rpc: rateLimitRpc(shared) });
+    const isolateB = setup(1000, { rpc: rateLimitRpc(shared) });
+    for (let i = 0; i < 3; i++)
+      expect(await code(isolateA.svc.joinSession(cam, { code: "ZZZZZZ", role: "camera_home" }))).toBe("SESSION_CODE_INVALID");
+    const s = await isolateB.svc.createSession(coach, { sport: "futsal" });
+    expect(await code(isolateB.svc.joinSession(cam, { code: s.code!, role: "camera_home" }))).toBe("TOO_MANY_ATTEMPTS");
+    // user lain tidak ikut terblokir
+    expect((await isolateB.svc.joinSession(cam2, { code: s.code!, role: "camera_home" })).device.role).toBe("camera_home");
+  });
+
+  it("kode benar tidak dihitung sebagai percobaan gagal", async () => {
+    const { svc } = setup();
+    const s = await svc.createSession(coach, { sport: "futsal" });
+    // Bergabung ulang dengan kode benar berkali-kali tidak pernah memblokir (batas di test = 3).
+    for (let i = 0; i < 5; i++) await svc.joinSession(cam, { code: s.code!, role: "camera_home" });
+    for (let i = 0; i < 3; i++)
+      expect(await code(svc.joinSession(cam, { code: "ZZZZZZ", role: "camera_home" }))).toBe("SESSION_CODE_INVALID");
+    expect(await code(svc.joinSession(cam, { code: s.code!, role: "camera_home" }))).toBe("TOO_MANY_ATTEMPTS");
+  });
+
+  // Regresi: kode benar tidak boleh mengosongkan hitungan kode salah, kalau tidak user yang tahu satu
+  // kode valid bisa menebak tanpa batas dengan menyelipkan kode benar setiap (batas - 1) tebakan.
+  it("kode benar tidak menghapus hitungan kode salah sebelumnya", async () => {
+    const { svc } = setup();
+    const s = await svc.createSession(coach, { sport: "futsal" });
+    for (let i = 0; i < 2; i++) await code(svc.joinSession(cam, { code: "ZZZZZZ", role: "camera_home" }));
+    await svc.joinSession(cam, { code: s.code!, role: "camera_home" });
+    expect(await code(svc.joinSession(cam, { code: "ZZZZZZ", role: "camera_home" }))).toBe("SESSION_CODE_INVALID");
+    expect(await code(svc.joinSession(cam, { code: s.code!, role: "camera_home" }))).toBe("TOO_MANY_ATTEMPTS");
+  });
+
+  it("limiter bawaan memakai Postgres dengan key per user dan batas 10 per 10 menit", async () => {
+    const { svc, fake } = setup(1000, { injectLimiter: false });
+    const s = await svc.createSession(coach, { sport: "futsal" });
+    for (let i = 0; i < JOIN_MAX_FAILURES; i++)
+      expect(await code(svc.joinSession(cam, { code: "ZZZZZZ", role: "camera_home" }))).toBe("SESSION_CODE_INVALID");
+    expect(await code(svc.joinSession(cam, { code: s.code!, role: "camera_home" }))).toBe("TOO_MANY_ATTEMPTS");
+    expect(fake.rpcCalls.find((c) => c.name === "core_rate_limit_consume")?.args).toEqual({
+      p_key: "devices:join:cam",
+      p_max: 10,
+      p_window_seconds: JOIN_WINDOW_MS / 1000,
+    });
+    await svc.joinSession(cam2, { code: s.code!, role: "camera_home" });
+    expect(fake.rpcCalls.at(-1)).toEqual({ name: "core_rate_limit_refund", args: { p_key: "devices:join:cam2" } });
+  });
+
+  it("pesan 429 menyebut lama tunggu dari limiter", async () => {
+    const { svc } = setup();
+    const s = await svc.createSession(coach, { sport: "futsal" });
+    for (let i = 0; i < 3; i++) await code(svc.joinSession(cam, { code: "ZZZZZZ", role: "camera_home" }));
+    const err = await svc.joinSession(cam, { code: s.code!, role: "camera_home" }).then(
+      () => null,
+      (e: AppError) => e,
+    );
+    expect(err?.status).toBe(429);
+    // Jendela test 60 detik, semua tebakan di detik yang sama: tunggu 1 menit.
+    expect(err?.message).toBe("Terlalu banyak kode salah, coba lagi dalam 1 menit");
+    expect(formatWait(45)).toBe("45 detik");
+    expect(formatWait(0.2)).toBe("1 detik");
+    expect(formatWait(241)).toBe("5 menit");
+  });
+
+  // Regresi review: lookup kode yang gagal (error DB) dulu tetap terhitung sebagai tebakan salah.
+  it("error lookup sesi mengembalikan percobaan lalu meneruskan error aslinya", async () => {
+    const { svc, fake } = setup();
+    const s = await svc.createSession(coach, { sport: "futsal" });
+    const realFrom = fake.db.from;
+    const lookupError = { code: "08006", message: "lookup putus" };
+    const spy = vi.spyOn(fake.db, "from").mockImplementation((table: string) => {
+      if (table !== "device_sessions") return realFrom(table);
+      const failing = {
+        select: () => failing,
+        eq: () => failing,
+        maybeSingle: () => failing,
+        then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+          Promise.resolve({ data: null, error: lookupError }).then(resolve, reject),
+      };
+      return failing as unknown as ReturnType<typeof realFrom>;
+    });
+    for (let i = 0; i < 5; i++) {
+      const err = await svc.joinSession(cam, { code: s.code!, role: "camera_home" }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBe(lookupError);
+    }
+    expect(fake.rpcCalls.at(-1)).toEqual({ name: "core_rate_limit_refund", args: { p_key: "devices:join:cam" } });
+    spy.mockRestore();
+    // 5 error lookup tidak memakan jatah (batas test = 3): kode benar tetap diterima.
+    expect((await svc.joinSession(cam, { code: s.code!, role: "camera_home" })).device.role).toBe("camera_home");
+  });
+
+  it("error database limiter tidak diloloskan diam-diam (fail-closed)", async () => {
+    const { svc, fake } = setup(1000, {
+      rpc: {
+        core_rate_limit_consume: () => {
+          throw new Error("koneksi database putus");
+        },
+      },
+    });
+    const s = await svc.createSession(coach, { sport: "futsal" });
+    expect(await code(svc.joinSession(cam, { code: s.code!, role: "camera_home" }))).toBe("koneksi database putus");
+    expect(fake.tables.session_devices).toEqual([]);
   });
 });
 

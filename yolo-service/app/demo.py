@@ -18,13 +18,12 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
-
-import numpy as np
 
 from app.core.config import settings
 from app.demo_rims import pick, rims_from_backboard, rims_from_color, rims_from_model
@@ -113,7 +112,10 @@ def detect_image(data: bytes, conf: float, rim_count: int = 0) -> dict:
     detections = [
         {"label": result.names[int(cls)], "confidence": round(score, 3), "box": [round(v, 1) for v in box]}
         for box, score, cls in zip(
-            result.boxes.xyxy.tolist(), result.boxes.conf.tolist(), result.boxes.cls.tolist()
+            result.boxes.xyxy.tolist(),
+            result.boxes.conf.tolist(),
+            result.boxes.cls.tolist(),
+            strict=True,
         )
     ]
     out = {

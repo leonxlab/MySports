@@ -29,7 +29,9 @@ def rims_from_model(model, image, dev: str, conf: float = 0.25) -> list[dict]:
     result = model.predict(image, conf=conf, classes=classes, device=dev, verbose=False)[0]
     return [
         {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "conf": float(c)}
-        for (x1, y1, x2, y2), c in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist())
+        for (x1, y1, x2, y2), c in zip(
+            result.boxes.xyxy.tolist(), result.boxes.conf.tolist(), strict=True
+        )
     ]
 
 

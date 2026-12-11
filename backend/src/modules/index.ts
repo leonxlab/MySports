@@ -17,6 +17,7 @@ import feed from "./feed";
 import vip from "./vip";
 import admin from "./admin";
 import notifications from "./notifications";
+import realtime from "./realtime";
 
 export const modules: AppModule[] = [
   accounts,
@@ -36,4 +37,5 @@ export const modules: AppModule[] = [
   vip,
   admin,
   notifications,
+  realtime,
 ];

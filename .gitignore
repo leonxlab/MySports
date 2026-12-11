@@ -13,6 +13,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# Supabase CLI: project-ref dan pooler URL hasil `supabase link`
+supabase/.temp/
 
 # python
 __pycache__/
