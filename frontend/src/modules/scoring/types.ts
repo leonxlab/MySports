@@ -40,6 +40,14 @@ export interface Scoreboard {
   suggestions: ScoreEventView[];
 }
 
+/**
+ * Respons input skor manual. `replayed: true` = clientEventId ini sudah tersimpan sebelumnya (retry
+ * atau tap ganda): TIDAK ada poin baru. UI wajib memberi tahu Coach (lihat replayNotice di actionIds.ts).
+ */
+export interface AddEventResult extends Scoreboard {
+  replayed: boolean;
+}
+
 export interface Shots {
   one: number;
   two: number;
@@ -86,6 +94,11 @@ export interface AddEventBody {
   scorerId?: string;
   action?: string;
   occurredAtMs?: number;
+  /**
+   * Kunci idempotensi (UUID) satu aksi pengguna. Dipakai ulang saat aksi yang sama diulang setelah
+   * gagal, supaya poin tidak tercatat dua kali (backend: SCORE replay, audit B4). Lihat actionIds.ts.
+   */
+  clientEventId?: string;
 }
 
 export interface ReviewEventBody {

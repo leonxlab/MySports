@@ -2,6 +2,9 @@ import { z } from "zod";
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  // Lingkungan deploy aplikasi. Worker Cloudflare tidak men-set NODE_ENV, jadi guard
+  // production (mis. tolak PAYMENT_PROVIDER=fake, wajib OTP_PEPPER) memakai APP_ENV.
+  APP_ENV: z.enum(["development", "staging", "production"]).default("development"),
   PORT: z.coerce.number().default(3001),
   CORS_ORIGINS: z.string().default("http://localhost:3000"),
   SUPABASE_URL: z.string().url(),

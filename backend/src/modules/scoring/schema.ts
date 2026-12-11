@@ -23,6 +23,11 @@ export const addEventBody = z
     scorerId: z.string().uuid().optional(),
     action: actionLabel.optional(),
     occurredAtMs: z.number().int().nonnegative().optional(),
+    /**
+     * Kunci idempotensi dari klien: satu UUID per aksi pengguna, dipakai ulang saat retry aksi yang sama.
+     * Request ulang dengan id yang sama tidak menambah poin lagi (dibalas papan skor terkini).
+     */
+    clientEventId: z.string().uuid().optional(),
   })
   .strict()
   .refine((b) => b.kind !== "basket_made" || b.points !== undefined, {

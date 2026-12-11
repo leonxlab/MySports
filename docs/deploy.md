@@ -26,7 +26,7 @@ Jalankan perintah Wrangler berikut dari folder `frontend`.
 
 ## Environment Cloudflare
 
-Atur `CORS_ORIGINS`, `LXPAY_BASE_URL`, `PAYMENT_PROVIDER`, `RESEND_FROM_EMAIL`, dan `SUPABASE_URL` sebagai Worker Variables. Masukkan kredensial sebagai Worker Secrets, bukan ke `wrangler.jsonc`, Git, atau bundle frontend:
+Atur `APP_ENV`, `CORS_ORIGINS`, `LXPAY_BASE_URL`, `PAYMENT_PROVIDER`, `RESEND_FROM_EMAIL`, dan `SUPABASE_URL` sebagai Worker Variables. Masukkan kredensial sebagai Worker Secrets, bukan ke `wrangler.jsonc`, Git, atau bundle frontend:
 
 ```powershell
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
@@ -37,6 +37,8 @@ npx wrangler secret put PAYMENT_WEBHOOK_SECRET
 npx wrangler secret put LXPAY_API_KEY
 npx wrangler secret put LXPAY_WEBHOOK_SECRET
 ```
+
+Set `APP_ENV=production` sebagai Worker Variable di Worker production (staging: `APP_ENV=staging`). Tanpa nilai ini guard production tidak aktif: `PAYMENT_PROVIDER=fake` tidak ditolak dan OTP boleh memakai pepper fallback. Dengan `APP_ENV=production`, `PAYMENT_PROVIDER=fake` membuat checkout/webhook menjawab `503 PAYMENT_PROVIDER_NOT_CONFIGURED`, `OTP_PEPPER` yang kosong atau kurang dari 32 karakter membuat endpoint OTP menjawab `503 OTP_NOT_CONFIGURED`, dan `RESEND_API_KEY` yang kosong membuat permintaan kode OTP menjawab `503 OTP_NOT_CONFIGURED` (kode tidak pernah ditulis ke log Worker); sisa aplikasi tetap berjalan.
 
 Gunakan key acak minimal 32 karakter untuk `YOLO_SERVICE_KEY` dan `OTP_PEPPER`. Isi `CORS_ORIGINS` dengan origin aplikasi Cloudflare yang tepat. `SUPABASE_SERVICE_ROLE_KEY` hanya digunakan backend; frontend memakai anon key.
 

@@ -3,7 +3,10 @@
 Alur (rules.md bagian 7): ambil segmen dari antrean `video_segments` (fungsi SQL
 `claim_next_segment`) → unduh dari bucket `segments` → deteksi → kirim event ke backend → hapus
 segmen dari Storage → tandai `done`. Gagal sementara dikembalikan ke antrean tanpa menghapus file;
-gagal setelah `MAX_ATTEMPTS` ditandai `failed` dan file dihapus.
+gagal setelah `MAX_ATTEMPTS` ditandai `failed` dan file dihapus. Error permanen
+(`NonRetryableSegmentError` di `app/core/errors.py`: `DETECTOR_NOT_IMPLEMENTED`,
+`SESSION_SPORT_MISSING`, `SPORT_NOT_SUPPORTED`) langsung `failed` tanpa retry, file tetap dihapus,
+dan dihitung di `failed_by_code` pada `/metrics`. Konteks sesi dan detektor dicek sebelum unduh.
 
 `SegmentWorker` menerima Queue, Storage, dan BackendClient yang bisa diganti dengan tiruan saat tes.
 Unduhan dan pengiriman event dicoba ulang dengan backoff, file sementara dihapus setelah diproses,
@@ -22,8 +25,9 @@ Skenario ini belum dijalankan karena Supabase CLI/Docker tidak tersedia di sesi 
 
 ### Integrasi dan pengukuran tertunda
 
-- TODO(integration): migrasi devices milik dev-c belum menyediakan `sport` untuk sesi tanpa match
-  atau `start_offset_ms`; worker memakai fallback basket dan offset nol untuk sementara.
+- `device_sessions.sport` dan `video_segments.start_offset_ms` sudah ada (migrasi 20261112100000)
+  tetapi nullable. Sesi tanpa sport (match maupun sesi) ditolak `SESSION_SPORT_MISSING`, tidak lagi
+  ditebak sebagai basket. Offset kosong tetap dianggap nol.
 - Migrasi urutan claim dan pemulihan macet yang baru ditambahkan perlu direview dev-c sebagai pemilik
   antrean devices sebelum digabung.
 - TODO(decision): 30 menit adalah batas sementara untuk claim macet; sesuaikan dengan durasi proses

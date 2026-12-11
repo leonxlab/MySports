@@ -62,7 +62,8 @@ export async function routes(app: WorkerApp) {
   app.post("/events", { preHandler: app.requireServiceKey }, (req) =>
     devices.ingestEvents(ingestEventsBody.parse(req.body).events),
   );
-  // WS /api/v1/devices/sessions/:id/live?token=: Status device langsung [Coach sesi atau device yang join]
+  // WS /api/v1/devices/sessions/:id/live?ticket=: Status device langsung [Coach sesi atau device yang join]
+  // Tiket sekali pakai dari POST /api/v1/realtime/tickets { channel: "devices:<id>" } (modules/realtime).
   liveRoute(app, "/sessions/:id/live", (p) => `devices:${p.id}`, {
     authorize: (user, params) => devices.canView(user, params.id ?? ""),
   });

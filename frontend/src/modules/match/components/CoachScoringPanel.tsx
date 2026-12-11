@@ -10,6 +10,7 @@ import {
   ScoreboardView,
   ScorerPicker,
   SuggestionQueue,
+  SCOREBOARD_FORBIDDEN_MESSAGE,
   useScoreboard,
   type Scoreboard,
   type Team,
@@ -29,7 +30,7 @@ export function CoachScoringPanel({
   resetSignal?: number;
   onBoardChange?: (board: Scoreboard) => void;
 }) {
-  const { board, error, loading, apply, refresh } = useScoreboard(match.id);
+  const { board, error, loading, apply, refresh, forbidden } = useScoreboard(match.id);
   const players = useLoad(
     async () =>
       match.bracketMatchId
@@ -49,6 +50,7 @@ export function CoachScoringPanel({
     if (resetSignal) void refresh();
   }, [refresh, resetSignal]);
 
+  if (forbidden) return <ErrorNote message={SCOREBOARD_FORBIDDEN_MESSAGE} />;
   if (loading) return <Loading />;
   if (!board) return <ErrorNote message={error ?? "Papan skor tidak tersedia"} />;
 

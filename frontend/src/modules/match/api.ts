@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/api-client";
-import { env } from "@/lib/env";
+import { connectRealtime, type RealtimeStatus } from "@/lib/realtime";
 import type { Sport } from "@/modules/venues";
-import type { CreateMatchBody, MatchSettings, MatchSettingsPatch, MatchView } from "./types";
+import type { CreateMatchBody, LiveMessage, MatchSettings, MatchSettingsPatch, MatchView } from "./types";
 
 // Panggilan API modul match. Daftar endpoint: backend/src/modules/match/README.md
 const control = (action: string) => (id: string) =>
@@ -24,6 +24,16 @@ export const matchApi = {
   finish: control("finish"),
   timeout: control("timeout"),
   hydration: control("hydration"),
-  /** URL WebSocket timer langsung. TODO(auth): kirim token setelah dev-c menambahkan verifikasi WS. */
-  liveUrl: (id: string) => `${env.apiUrl.replace(/^http/, "ws")}/api/v1/match/${encodeURIComponent(id)}/live`,
+  /**
+   * Langganan WebSocket kanal match (timer dan status) dengan tiket sekali pakai dan sambung ulang
+   * otomatis (lib/realtime.ts). Mengembalikan fungsi berhenti.
+   */
+  subscribeLive: (id: string, onMessage: (msg: LiveMessage) => void, onStatus?: (status: RealtimeStatus) => void) =>
+    connectRealtime({
+      channel: `match:${id}`,
+      path: `/match/${encodeURIComponent(id)}/live`,
+      // Bentuk pesan ditentukan backend (match/types.ts LiveMessage); pemanggil tetap memeriksa `type`.
+      onMessage: (msg) => onMessage(msg as LiveMessage),
+      onStatus,
+    }),
 };

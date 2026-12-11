@@ -116,6 +116,7 @@ export function bookingPrice(pricePerHour: number, startsAt: string, endsAt: str
 export function createPaymentsService(ctx: AppContext, deps: Dependencies = {}) {
   const db = ctx.supabase;
   let gatewayInstance = deps.gateway;
+  let loggedGatewayError = false;
   const venues: VenuesPort = deps.venues ?? createVenuesApi(ctx);
 
   function gateway(): PaymentGateway {
@@ -123,7 +124,13 @@ export function createPaymentsService(ctx: AppContext, deps: Dependencies = {}) 
     try {
       gatewayInstance = createGateway(ctx.env);
       return gatewayInstance;
-    } catch {
+    } catch (err) {
+      // Pesan ke klien tetap generik; penyebab sebenarnya (provider tidak dikenal,
+      // config LxPay kurang, atau "fake" ditolak di production) dicatat sekali per instance.
+      if (!loggedGatewayError) {
+        loggedGatewayError = true;
+        console.error("[payments] gateway tidak terkonfigurasi:", err instanceof Error ? err.message : err);
+      }
       throw new AppError(503, "PAYMENT_PROVIDER_NOT_CONFIGURED", "Payment gateway belum dikonfigurasi");
     }
   }

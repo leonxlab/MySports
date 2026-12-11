@@ -28,7 +28,54 @@ secara lokal (file `.pt` di-ignore Git). Docker Compose mount folder model itu r
 Hak pakai salinan lokal dikonfirmasi pemilik workspace; lisensi upstream perlu didokumentasikan sebelum distribusi.
 
 Worker menyediakan `GET /metrics` di port 8001 dalam proses worker. Di Docker Compose,
-`/health` dan `/gpu` dilayani API di port 8000, sementara `/metrics` dilayani worker.
+`/health`, `/gpu`, dan `/detectors` dilayani API di port 8000, sementara `/metrics` dilayani worker.
+Kedua port hanya di-bind ke `127.0.0.1` host.
+
+`GET /detectors` mengembalikan `sports` (semua cabang terdaftar), `liveDetection` (cabang yang
+modelnya bisa dimuat untuk demo deteksi live), dan `segmentProcessing` (cabang yang benar-benar
+menghasilkan event dari segmen rekaman). Tenis saat ini hanya ada di `liveDetection`.
+
+## Status segmen gagal
+
+Worker mencoba ulang error sementara (jaringan, disk, backend) sampai `MAX_ATTEMPTS`. Error yang
+hasilnya pasti sama tidak dicoba ulang: segmen langsung `failed`, file segmen tetap dihapus dari
+Storage, dan `/metrics` menghitungnya di `failed_by_code`. Kolom `video_segments.error` diawali kode:
+
+| Kode | Arti |
+| --- | --- |
+| `DETECTOR_NOT_IMPLEMENTED` | Detektor cabang ini belum bisa memproses segmen (mis. tenis) |
+| `SESSION_SPORT_MISSING` | Match maupun `device_sessions.sport` kosong; worker tidak menebak cabang |
+| `SPORT_NOT_SUPPORTED` | Cabang tidak ada di registry detektor |
+
+Cache GPU (`torch.cuda.empty_cache`) hanya dikosongkan bila VRAM terpakai di device melewati
+`GPU_MEMORY_RELEASE_FRACTION` (bawaan 0.85) atau setelah segmen gagal saat inferensi. Pemakaian
+diukur seluruh device (`torch.cuda.mem_get_info`), termasuk proses `api` demo live yang berbagi
+GPU yang sama di docker-compose. Gagal permanen sebelum download (kode di atas) tidak
+mengosongkan cache.
+
+`/metrics` worker bawaannya hanya mendengar di `127.0.0.1` (`METRICS_HOST`). docker-compose
+men-set `METRICS_HOST=0.0.0.0` di dalam container karena port publish-nya sudah `127.0.0.1:8001`.
+
+## Mengekspos API (Cloudflare Tunnel)
+
+`docker-compose.yml` sengaja mem-bind API ke `127.0.0.1:8000`, jadi tidak terbuka di LAN/internet.
+Alur produksi tidak butuh port masuk: worker YOLO hanya memanggil backend keluar
+(`POST /api/v1/devices/events`). Bila API ini perlu dijangkau dari luar (mis. developer memeriksa
+`/health` atau `/gpu` dari jauh, atau demo live setelah tiket WS Fase 2 ada), pakai Cloudflare
+Tunnel yang berjalan di host yang sama, bukan membuka port:
+
+```bash
+cloudflared tunnel login
+cloudflared tunnel create peluit-yolo
+cloudflared tunnel route dns peluit-yolo yolo.example.com
+cloudflared tunnel run --url http://127.0.0.1:8000 peluit-yolo
+```
+
+API ini **tidak** memeriksa `x-service-key` (header itu hanya dikirim keluar ke backend);
+`/health`, `/gpu`, `/detectors`, dan WebSocket `/live` tidak punya auth sendiri. Jadi Cloudflare
+Access (service token atau login) pada hostname tunnel adalah satu-satunya gerbang: jangan buat
+tunnel tanpa Access. Jangan aktifkan `LIVE_DEMO_ENABLED` pada hostname publik sampai auth tiket WS
+bertanda tangan (Fase 2) tersedia.
 
 ## Menambah detektor
 
@@ -59,11 +106,21 @@ menampilkan pemilih video dan memakai kamera langsung. Aliran ini hanya mendetek
 menghasilkan keputusan poin atau menyimpan event pertandingan.
 
 Jalankan service API pada mesin yang dapat dijangkau browser, lalu atur
-`NEXT_PUBLIC_YOLO_SERVICE_URL` di frontend ke alamat API tersebut. Untuk membuka demo dari HP,
-gunakan alamat LAN server yang dapat dijangkau HP dan HTTPS; browser umumnya memblokir kamera pada
+`NEXT_PUBLIC_YOLO_SERVICE_URL` di frontend ke alamat API tersebut. docker-compose hanya mem-publish
+API ke `127.0.0.1:8000`, jadi HP di LAN **tidak** bisa menjangkaunya. Untuk demo dari HP, pilih
+salah satu: jalankan uvicorn langsung di mesin development
+(`uvicorn app.main:app --host 0.0.0.0 --port 8000`) di jaringan tepercaya, atau buat
+`docker-compose.override.yml` lokal (jangan di-commit) yang mem-publish port ke IP LAN tepercaya,
+atau pakai Cloudflare Tunnel + Access di atas. Gunakan HTTPS; browser umumnya memblokir kamera pada
 origin HTTP non-localhost. Endpoint demo ini ditujukan untuk jaringan development tepercaya, bukan
 diekspos publik tanpa autentikasi dan pembatasan koneksi.
-Aktifkan endpoint secara eksplisit dengan `LIVE_DEMO_ENABLED=true`; default layanan adalah nonaktif.
+Aktifkan endpoint secara eksplisit dengan `LIVE_DEMO_ENABLED=true`; default layanan dan
+`.env.example` adalah nonaktif. Saat ini WebSocket hanya dilindungi PIN 6 digit; tiket WS
+bertanda tangan menyusul di Fase 2. Pesan error ke klien sengaja generik; detailnya ada di log server.
+
+Setiap koneksi kamera memakai slot "frame terbaru menang": bila inferensi lebih lambat dari laju
+kirim, frame lama yang belum diproses dibuang. Payload `inference` menyertakan `droppedFrames`
+(kumulatif per koneksi) dan `frameAgeMs` (umur frame sejak diterima server sampai hasil dikirim).
 
 Badminton memakai bobot lokal khusus bila tersedia. Basket, futsal, padel, dan tenis memakai bobot
 per cabang di `models/` bila tersedia; selain itu menggunakan model YOLO COCO umum untuk kelas bola.

@@ -1,13 +1,12 @@
 import type { FastifyInstance } from "fastify";
-import { resolveUser } from "../src/core/auth";
-import {
-  WS_CLOSE_FORBIDDEN,
-  WS_CLOSE_UNAUTHORIZED,
-  type LiveRouteOptions,
-} from "../src/core/realtime";
-import type { AuthUser } from "../src/core/roles";
+import { authorizeLiveConnection, type LiveRouteOptions } from "../src/core/realtime";
 import { TestRealtimeHub } from "./realtime-hub";
 
+/**
+ * Padanan liveRoute (core/realtime.ts) untuk Fastify + @fastify/websocket di test.
+ * Validasi tiket dan authorize memakai fungsi yang sama dengan produksi (authorizeLiveConnection),
+ * hanya cara menutup/menyambung socket yang berbeda.
+ */
 export function liveFastifyRoute(
   app: FastifyInstance,
   path: string,
@@ -16,26 +15,26 @@ export function liveFastifyRoute(
 ) {
   app.get(path, { websocket: true }, async (socket, request) => {
     const params = request.params as Record<string, string>;
-    const token = (request.query as { token?: string } | undefined)?.token;
+    const query = request.query as Record<string, unknown> | undefined;
 
-    let user: AuthUser;
+    let result: Awaited<ReturnType<typeof authorizeLiveConnection>>;
     try {
-      user = await resolveUser(app.ctx, token);
-    } catch {
-      socket.close(WS_CLOSE_UNAUTHORIZED, "unauthorized");
+      result = await authorizeLiveConnection(app.ctx, query, params, channelOf, options);
+    } catch (error) {
+      request.log.error({ error }, "validasi WebSocket gagal");
+      socket.close(1011, "internal error");
       return;
     }
-    if (options.authorize && !(await options.authorize(user, params))) {
-      socket.close(WS_CLOSE_FORBIDDEN, "forbidden");
+    if (!result.ok) {
+      socket.close(result.code, result.reason);
       return;
     }
 
-    const channel = channelOf(params);
     if (!(app.ctx.realtime instanceof TestRealtimeHub)) {
       socket.close(1011, "realtime adapter unavailable");
       return;
     }
-    app.ctx.realtime.subscribe(channel, socket);
-    socket.send(JSON.stringify({ type: "subscribed", channel }));
+    app.ctx.realtime.subscribe(result.channel, socket);
+    socket.send(JSON.stringify({ type: "subscribed", channel: result.channel }));
   });
 }

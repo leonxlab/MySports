@@ -20,9 +20,9 @@ export async function routes(app: WorkerApp) {
   app.post("/", { preHandler: app.requireRole("coach") }, async (request, reply) =>
     reply.code(201).send(await match.create(request.user!, createMatchSchema.parse(request.body))),
   );
-  // GET /api/v1/match/:id: Detail dan status match [login]
+  // GET /api/v1/match/:id: Detail dan status match [login, yang berhak melihat match (canViewMatch)]
   app.get<{ Params: { id: string } }>("/:id", { preHandler: app.requireRole() }, (request) =>
-    match.get(request.params.id),
+    match.get(request.user!, request.params.id),
   );
   // PATCH /api/v1/match/:id/settings: Edit setting match (Coach atau User sesuai kepemilikan) [login]
   app.patch<{ Params: { id: string } }>(
@@ -47,7 +47,10 @@ export async function routes(app: WorkerApp) {
   app.post("/:id/timeout", { preHandler: app.requireRole("coach") }, control("timeout"));
   // POST /api/v1/match/:id/hydration: Hydration break [coach]
   app.post("/:id/hydration", { preHandler: app.requireRole("coach") }, control("hydration"));
-  // WS /api/v1/match/:id/live: Timer dan skor langsung [publik]
-  // TODO(auth): verifikasi token WS ada di core/realtime.ts (dev-c).
-  liveRoute(app, "/:id/live", (p) => `match:${p.id}`);
+  // WS /api/v1/match/:id/live?ticket=: Timer dan skor langsung [login, canViewMatch]
+  // Tiket sekali pakai dari POST /api/v1/realtime/tickets { channel: "match:<id>" } (modules/realtime).
+  // Tidak berhak (atau match tidak ada): ditutup 4403.
+  liveRoute(app, "/:id/live", (p) => `match:${p.id}`, {
+    authorize: (user, params) => match.canViewMatch(user, params.id ?? ""),
+  });
 }

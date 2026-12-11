@@ -25,6 +25,9 @@ class SegmentContext:
 
 class SportDetector(ABC):
     sport: Sport
+    # False = detektor hanya untuk demo deteksi live; process() belum menghasilkan event.
+    # Worker menolak segmen cabang ini dengan DETECTOR_NOT_IMPLEMENTED (lihat app/core/errors.py).
+    segment_processing_implemented: bool = True
 
     def __init__(self, device: str, models_dir: Path):
         self.device = device
@@ -49,3 +52,10 @@ def register(cls: type[SportDetector]) -> type[SportDetector]:
 
 def registry() -> dict[str, type[SportDetector]]:
     return dict(_REGISTRY)
+
+
+def segment_processing_sports() -> list[str]:
+    """Cabang yang benar-benar bisa memproses segmen rekaman menjadi event."""
+    return sorted(
+        sport for sport, cls in _REGISTRY.items() if cls.segment_processing_implemented
+    )

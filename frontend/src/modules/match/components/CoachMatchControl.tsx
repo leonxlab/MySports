@@ -8,7 +8,7 @@ import { scoringApi, type Scoreboard, type Team } from "@/modules/scoring";
 import { ErrorNote, errorMessage, Loading, SPORT_LABEL, useAction } from "@/modules/payments";
 import { matchApi } from "../api";
 import type { MatchView } from "../types";
-import { useLiveMatch } from "../useLiveMatch";
+import { MATCH_FORBIDDEN_MESSAGE, useLiveMatch } from "../useLiveMatch";
 import { CoachScoringPanel } from "./CoachScoringPanel";
 import styles from "./CoachMatchControl.module.css";
 
@@ -38,7 +38,7 @@ function clock(seconds: number) {
 }
 
 export function CoachMatchControl({ id }: { id: string }) {
-  const { match, seconds, error, loading, apply } = useLiveMatch(id);
+  const { match, seconds, error, loading, apply, forbidden } = useLiveMatch(id);
   const action = useAction();
   const resetAction = useAction();
   const controllerRef = useRef<HTMLElement>(null);
@@ -90,6 +90,12 @@ export function CoachMatchControl({ id }: { id: string }) {
     [],
   );
 
+  if (forbidden)
+    return (
+      <main className={styles.page} data-app-chrome="true">
+        <ErrorNote message={MATCH_FORBIDDEN_MESSAGE} />
+      </main>
+    );
   if (loading)
     return (
       <main className={styles.page} data-app-chrome="true">
@@ -213,7 +219,8 @@ export function CoachMatchControl({ id }: { id: string }) {
         <button
           className={styles.topButton}
           type="button"
-          disabled={resetAction.busy}
+          // Backend menolak reset setelah match finished/cancelled (409 MATCH_CLOSED).
+          disabled={resetAction.busy || status === "finished" || status === "cancelled"}
           onClick={resetScore}
         >
           {resetAction.busy ? "Mereset…" : "Reset sesi"}

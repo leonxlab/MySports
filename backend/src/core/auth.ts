@@ -11,8 +11,8 @@ async function authenticate(app: WorkerApp, req: WorkerRequest) {
 }
 
 /**
- * Verifikasi token Supabase dan ambil role user. Dipakai HTTP (header Authorization)
- * dan WebSocket (query ?token=, lihat core/realtime.ts).
+ * Verifikasi token Supabase dari header Authorization HTTP, lalu ambil role user.
+ * WebSocket tidak lagi memakai token: lihat tiket sekali pakai di core/realtime.ts.
  */
 export async function resolveUser(ctx: AppContext, token: string | undefined): Promise<AuthUser> {
   if (!token) throw unauthorized();
@@ -20,16 +20,24 @@ export async function resolveUser(ctx: AppContext, token: string | undefined): P
   const { data, error } = await ctx.supabase.auth.getUser(token);
   if (error || !data.user) throw unauthorized("Token tidak valid");
 
+  return resolveUserById(ctx, data.user.id);
+}
+
+/**
+ * Ambil role user dari id yang sudah terverifikasi oleh pemanggil (misalnya user_id dari
+ * tiket realtime yang sah). Jangan dipanggil dengan id dari input klien yang belum diverifikasi.
+ */
+export async function resolveUserById(ctx: AppContext, userId: string): Promise<AuthUser> {
   const { data: rows, error: roleError } = await ctx.supabase
     .from("user_roles")
     .select("role")
-    .eq("user_id", data.user.id);
+    .eq("user_id", userId);
   if (roleError) throw roleError;
 
   const roles = (rows ?? []).map((r) => r.role as Role);
   // akun yang baru signup dan belum bootstrap tetap dianggap "user"
   if (!roles.includes("user")) roles.push("user");
-  return { id: data.user.id, roles };
+  return { id: userId, roles };
 }
 
 export function registerAuth(app: WorkerApp) {

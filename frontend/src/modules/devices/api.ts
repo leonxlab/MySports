@@ -1,12 +1,13 @@
 import { apiClient } from "@/lib/api-client";
-import { env } from "@/lib/env";
-import { getAccessToken, getSupabase } from "@/lib/supabase";
+import { connectRealtime, type RealtimeStatus } from "@/lib/realtime";
+import { getSupabase } from "@/lib/supabase";
 import type { Sport } from "@/modules/venues";
 import type {
   Calibration,
   Capability,
   DeviceRole,
   DeviceView,
+  DevicesLiveMessage,
   SessionView,
   SignedSegment,
   SignSegmentBody,
@@ -52,10 +53,20 @@ export const devicesApi = {
     });
     if (error) throw error;
   },
-  /** URL WebSocket status sesi dengan token login. */
-  async liveUrl(id: string): Promise<string> {
-    const token = await getAccessToken();
-    const base = `${env.apiUrl.replace(/^http/, "ws")}/api/v1/devices/sessions/${encodeURIComponent(id)}/live`;
-    return token ? `${base}?token=${encodeURIComponent(token)}` : base;
-  },
+  /**
+   * Langganan WebSocket status sesi dengan tiket sekali pakai dan sambung ulang otomatis
+   * (lib/realtime.ts). Mengembalikan fungsi berhenti.
+   */
+  subscribeLive: (
+    id: string,
+    onMessage: (msg: DevicesLiveMessage) => void,
+    onStatus?: (status: RealtimeStatus) => void,
+  ) =>
+    connectRealtime({
+      channel: `devices:${id}`,
+      path: `/devices/sessions/${encodeURIComponent(id)}/live`,
+      // Bentuk pesan ditentukan backend (devices/types.ts DevicesLiveMessage); pemanggil tetap memeriksa `type`.
+      onMessage: (msg) => onMessage(msg as DevicesLiveMessage),
+      onStatus,
+    }),
 };

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  AttemptLimiter,
   CODE_ALPHABET,
   CODE_LENGTH,
   generateSessionCode,
   isValidSessionCode,
+  JOIN_LIMIT_SCOPE,
+  JOIN_MAX_FAILURES,
+  JOIN_WINDOW_MS,
   normalizeSessionCode,
 } from "./code";
 
@@ -29,12 +31,12 @@ describe("kode sesi", () => {
   });
 });
 
-describe("AttemptLimiter", () => {
-  it("memblokir setelah batas gagal dan pulih setelah jendela lewat", () => {
-    const l = new AttemptLimiter(3, 1000);
-    for (let i = 0; i < 3; i++) l.recordFailure("u", 0);
-    expect(l.isBlocked("u", 500)).toBe(true);
-    expect(l.isBlocked("u", 1500)).toBe(false);
-    expect(l.isBlocked("other", 500)).toBe(false);
+// Limiter memori (AttemptLimiter) dihapus karena tidak berlaku di Cloudflare Workers (audit B9).
+// Perilaku limiter dites di core/rate-limit.test.ts dan service.test.ts; di sini hanya angka batasnya.
+describe("batas percobaan kode", () => {
+  it("tetap 10 kode salah per 10 menit per user", () => {
+    expect(JOIN_MAX_FAILURES).toBe(10);
+    expect(JOIN_WINDOW_MS).toBe(10 * 60 * 1000);
+    expect(JOIN_LIMIT_SCOPE).toBe("devices:join");
   });
 });

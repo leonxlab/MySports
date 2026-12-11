@@ -22,11 +22,14 @@ def start_metrics_server(
     metrics: Metrics,
     queue: Queue,
     port: int = 8001,
+    host: str = "127.0.0.1",
 ) -> tuple[uvicorn.Server, Thread]:
+    # Bawaan loopback: /metrics memperlihatkan kedalaman antrean dan failed_by_code.
+    # docker-compose men-set METRICS_HOST=0.0.0.0 karena port publish-nya sudah 127.0.0.1.
     server = uvicorn.Server(
         uvicorn.Config(
             create_metrics_app(metrics, queue),
-            host="0.0.0.0",
+            host=host,
             port=port,
             log_level="warning",
         )
