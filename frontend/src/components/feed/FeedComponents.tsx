@@ -124,6 +124,7 @@ export function PostCard({
   initiallySaved = false,
   onLike,
   onSave,
+  hideActions = false,
 }: {
   authorName: string;
   handle?: string;
@@ -142,6 +143,7 @@ export function PostCard({
   initiallySaved?: boolean;
   onLike?: (liked: boolean) => void | Promise<void>;
   onSave?: (saved: boolean) => void | Promise<void>;
+  hideActions?: boolean;
 }) {
   const [liked, setLiked] = useState(initiallyLiked);
   const [saved, setSaved] = useState(initiallySaved);
@@ -185,8 +187,8 @@ export function PostCard({
       typeof window !== "undefined" && shareUrl
         ? new URL(shareUrl, window.location.origin).toString()
         : typeof window !== "undefined"
-        ? window.location.href
-        : "";
+          ? window.location.href
+          : "";
     try {
       await navigator.clipboard.writeText(url);
       setMessage("Tautan berhasil disalin.");
@@ -222,36 +224,34 @@ export function PostCard({
           </div>
         ) : null}
         {recommendation ? <p className={styles.recommendation}>{recommendation}</p> : null}
-        <div aria-label="Aksi postingan" className={styles.actions}>
-          {replyHref ? (
-            <Link aria-label="Balas postingan" href={replyHref}>
-              Balas
-            </Link>
-          ) : (
-            <button aria-label="Balas postingan" type="button">
-              Balas
+        {hideActions ? null : (
+          <div aria-label="Aksi postingan" className={styles.actions}>
+            {replyHref ? (
+              <Link aria-label="Balas postingan" href={replyHref}>
+                Balas
+              </Link>
+            ) : null}
+            <button aria-label="Bagikan postingan" onClick={() => void share()} type="button">
+              Bagikan
             </button>
-          )}
-          <button aria-label="Bagikan postingan" onClick={() => void share()} type="button">
-            Bagikan
-          </button>
-          <button
-            aria-pressed={liked}
-            aria-label={liked ? "Batal suka" : "Suka"}
-            onClick={() => void toggleLike()}
-            type="button"
-          >
-            {liked ? "Disukai" : "Suka"} · {likes}
-          </button>
-          <button
-            aria-pressed={saved}
-            aria-label={saved ? "Hapus dari simpanan" : "Simpan postingan"}
-            onClick={() => void toggleSave()}
-            type="button"
-          >
-            {saved ? "Tersimpan" : "Simpan"}
-          </button>
-        </div>
+            <button
+              aria-pressed={liked}
+              aria-label={liked ? "Batal suka" : "Suka"}
+              onClick={() => void toggleLike()}
+              type="button"
+            >
+              {liked ? "Disukai" : "Suka"} · {likes}
+            </button>
+            <button
+              aria-pressed={saved}
+              aria-label={saved ? "Hapus dari simpanan" : "Simpan postingan"}
+              onClick={() => void toggleSave()}
+              type="button"
+            >
+              {saved ? "Tersimpan" : "Simpan"}
+            </button>
+          </div>
+        )}
         {message ? (
           <p aria-live="polite" className={styles.actionMessage} role="status">
             {message}
@@ -309,7 +309,5 @@ export function StatusPill({
     Dipinjam: styles.dipinjam,
     Dikembalikan: styles.dikembalikan,
   }[status];
-  return (
-    <span className={`${styles.statusPill} ${className}`}>{status}</span>
-  );
+  return <span className={`${styles.statusPill} ${className}`}>{status}</span>;
 }

@@ -14,24 +14,26 @@
 .picker input.searchInput:not([type="checkbox"]):not([type="radio"]) {
   width: 100%;
   min-width: 0;
-  min-height: 36px;
-  padding: 7px 10px;
-  border-color: #242b35;
-  background: #0d1117;
-  color: #e7edf5;
-  font-size: 12px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-color: var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
 }
 
 .searchInput::placeholder {
-  color: #687789;
+  color: var(--color-muted);
 }
 
 .searchRow button {
-  min-height: 36px;
-  padding: 6px 14px;
+  min-height: 42px;
+  padding: 6px 18px;
   border-radius: 999px;
-  background: #38aef0;
-  font-size: 12px;
+  background: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .mapFrame {
@@ -39,9 +41,9 @@
   z-index: 0;
   overflow: hidden;
   width: 100%;
-  border: 1px solid #242b35;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  background: #e8edf0;
+  background: var(--color-surface-muted);
 }
 
 .searchPicker {
@@ -67,25 +69,27 @@
   z-index: 1000;
   top: 10px;
   right: 10px;
-  min-height: 36px;
-  padding: 7px 12px;
+  min-height: 38px;
+  padding: 7px 14px;
   border-radius: 999px;
-  background: #102a43;
+  background: var(--color-primary);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
   font-size: 13px;
+  font-weight: 700;
 }
 
 .hint,
 .error {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .hint {
-  color: #8d99a8;
+  color: var(--color-muted);
 }
 
 .error {
-  color: #fca5a5;
+  color: #dc2626;
 }
 
 @media (max-width: 520px) {
@@ -100,5 +104,5 @@
 }
 
 .locateButton {
-  color: #e7edf5;
+  color: #ffffff;
 }

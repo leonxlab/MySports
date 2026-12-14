@@ -6,11 +6,13 @@ import { getSupabase } from "@/lib/supabase";
 import { isLocalDemoMode } from "@/lib/demo-mode";
 import { env } from "@/lib/env";
 import { AuthShell } from "./AuthShell";
+import { useMe } from "./SessionProvider";
 import styles from "./AuthShell.module.css";
 
 export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const { user } = useMe();
 
   if (isLocalDemoMode()) {
     return (
@@ -91,6 +93,22 @@ export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
     }
   }
 
+  if (user) {
+    return (
+      <AuthShell>
+        <div>
+          <h1 className={styles.title}>Kamu sudah masuk</h1>
+          <p className={styles.description}>
+            Masuk sebagai {user.email ?? "akun Peluit"}. Lanjutkan ke beranda untuk mulai main.
+          </p>
+          <Link className={styles.primaryButton} href="/">
+            Ke beranda
+          </Link>
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell>
       <div>
@@ -150,6 +168,15 @@ export function LoginPage({ mode = "login" }: { mode?: "login" | "signup" }) {
             Login gagal: {errorMessage}
           </p>
         ) : null}
+        <p className={styles.formFooter}>
+          {mode === "signup" ? "Sudah punya akun? " : "Belum punya akun? "}
+          <Link
+            className={styles.secondaryAction}
+            href={mode === "signup" ? "/login" : "/register"}
+          >
+            {mode === "signup" ? "Masuk" : "Daftar sekarang"}
+          </Link>
+        </p>
       </div>
     </AuthShell>
   );

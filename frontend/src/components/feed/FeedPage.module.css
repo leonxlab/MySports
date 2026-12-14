@@ -4,10 +4,19 @@
 
 .pageTitle {
   margin: 0;
-  padding: 14px 16px 8px;
+  padding: 18px 4px 6px;
   color: var(--feed-text);
-  font-size: 19px;
-  font-weight: 750;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.headerInner > div > .inlineMessage,
+.headerInner > .inlineMessage {
+  margin: 0 0 10px;
+  padding: 0 4px;
+  font-size: 14px;
 }
 
 .filters {
@@ -22,15 +31,16 @@
 .filterField {
   display: grid;
   flex: 1 1 180px;
-  gap: 5px;
+  gap: 6px;
   color: var(--feed-muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .filterField input,
 .filterField select {
   width: 100%;
-  min-height: 38px;
+  min-height: 42px;
   padding: 7px 10px;
   border: 1px solid var(--feed-border);
   border-radius: 8px;
@@ -66,14 +76,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 7px 15px;
+  min-height: 40px;
+  padding: 8px 18px;
   border-radius: 999px;
   background: var(--feed-accent);
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: none;
+}
+
+.primaryAction:hover,
+.panelAction:hover {
+  background: var(--color-primary-hover);
 }
 
 .secondaryAction {
@@ -125,17 +140,19 @@
 
 .muted {
   color: var(--feed-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .panelAction {
   display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   margin-top: 7px;
-  padding: 8px 13px;
+  padding: 8px 16px;
   border-radius: 999px;
   background: var(--feed-accent);
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -147,9 +164,13 @@
 }
 
 .error {
-  margin: 12px 15px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid rgb(220 38 38 / 25%);
+  border-radius: 12px;
+  background: rgb(220 38 38 / 8%);
   color: #dc2626;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .formCard {

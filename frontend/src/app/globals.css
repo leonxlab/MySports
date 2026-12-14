@@ -304,61 +304,78 @@ input[type="radio"] {
 .home-hero-description {
   max-width: 580px;
   margin: 9px 0 18px;
-  color: rgb(255 255 255 / 88%);
-  font-size: 14px;
+  color: rgb(255 255 255 / 90%);
+  font-size: 16px;
 }
 
 .home-hero-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 8px;
-  padding: 9px;
+  padding: 10px;
   border-radius: 17px;
   background: var(--color-surface);
   color: var(--color-text);
+  box-shadow: 0 10px 30px rgb(4 40 80 / 18%);
 }
 
 .home-hero-controls label {
   display: grid;
-  gap: 4px;
+  flex: 1 1 150px;
+  gap: 2px;
   min-width: 0;
-  padding: 0 7px;
+  padding: 2px 8px;
+  border-radius: 10px;
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
+}
+
+.home-hero-controls label:hover {
+  background: var(--color-surface-muted);
 }
 
 .home-hero-controls select {
   width: 100%;
-  min-height: 38px;
-  padding: 6px 8px;
+  min-height: 34px;
+  padding: 4px 0;
   border: 0;
   border-radius: 8px;
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
 }
 
 .home-hero-location {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 8px 13px;
+  min-height: 46px;
+  padding: 8px 18px;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: var(--color-primary);
   color: #ffffff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
 
+.home-hero-location.is-active {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  color: var(--color-primary-hover);
+}
+
 .home-hero-location-message {
-  margin: 9px 4px 0;
-  color: rgb(255 255 255 / 88%);
-  font-size: 12px;
+  margin: 10px 4px 0;
+  color: rgb(255 255 255 / 92%);
+  font-size: 13px;
 }
 
 .home-hero-links {
@@ -372,11 +389,12 @@ input[type="radio"] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 11px;
+  min-height: 38px;
+  padding: 7px 14px;
   border: 1px solid rgb(255 255 255 / 35%);
   border-radius: 999px;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
   text-decoration: none;
 }
@@ -386,9 +404,9 @@ input[type="radio"] {
 }
 
 .home-feed-heading {
-  margin: 20px 2px 12px;
+  margin: 22px 4px 12px;
   color: var(--home-text);
-  font-size: 19px;
+  font-size: 20px;
 }
 
 .home-tabs {
@@ -505,7 +523,8 @@ input[type="radio"] {
   border: 0;
   background: transparent;
   color: var(--home-accent);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .home-primary-button {
@@ -538,7 +557,46 @@ input[type="radio"] {
 }
 
 .home-error {
-  color: #fca5a5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid rgb(220 38 38 / 25%);
+  border-radius: 14px;
+  background: rgb(220 38 38 / 8%);
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+.home-error button {
+  min-height: 36px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .home-error {
+    color: #fca5a5;
+  }
+}
+
+.home-reset-button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.home-panel-hint {
+  margin: 10px 0 0 !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  font-size: 13px !important;
 }
 
 .home-post {
@@ -773,16 +831,29 @@ input[type="radio"] {
   }
 
   .home-hero {
-    margin: 10px 0 14px;
+    margin: 12px 0 14px;
+    padding: 18px 16px;
     border-radius: 18px;
   }
 
-  .home-hero-controls {
-    grid-template-columns: minmax(0, 1fr);
+  .home-hero-eyebrow,
+  .home-hero-links {
+    display: none;
+  }
+
+  .home-hero-description {
+    margin-bottom: 14px;
+    font-size: 15px;
   }
 
   .home-hero-controls label {
-    padding: 0 4px;
+    flex-basis: calc(50% - 4px);
+    padding: 2px 6px;
+  }
+
+  .home-hero-controls select {
+    font-size: 14px;
+    font-weight: 600;
   }
 
   .home-hero-location {

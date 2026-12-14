@@ -14,6 +14,7 @@ export type FeedNavItem =
   | "venues"
   | "equipment"
   | "notifications"
+  | "vip"
   | "admin";
 
 export const navigation: { id: FeedNavItem; label: string; href: string; icon: ReactNode }[] = [
@@ -90,6 +91,12 @@ export const utilityNavigation: {
     label: "Notifikasi",
     href: "/notifications",
     icon: <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />,
+  },
+  {
+    id: "vip",
+    label: "Langganan VIP",
+    href: "/vip",
+    icon: <path d="m3 8 4 3 5-6 5 6 4-3-2 11H5L3 8Z" />,
   },
   {
     id: "admin",

@@ -6,12 +6,12 @@ import {
   ChipFilter,
   EmptyState,
   FeedShell,
-  PostCard,
+  ListingCard,
   RightPanel,
   Skeleton,
 } from "@/components/feed";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
-import { formatTimeRange, rupiah, SPORT_LABEL, useLoad } from "@/modules/payments";
+import { rupiah, SPORT_LABEL, useLoad } from "@/modules/payments";
 import { SPORTS, type Sport } from "@/modules/venues";
 import { openPlayApi } from "../api";
 import type { OpenPlayView } from "../types";
@@ -71,7 +71,26 @@ export function OpenPlayList() {
       ) : null}
       {!list.loading && !list.error && list.data?.length === 0 ? (
         <EmptyState
-          description="Coba ubah cabang olahraga atau tanggal pencarian."
+          action={
+            sport || date ? (
+              <button
+                onClick={() => {
+                  setSport("");
+                  setDate("");
+                }}
+                type="button"
+              >
+                Reset filter
+              </button>
+            ) : (
+              <Link href={user ? "/coach/open-play/new" : "/login"}>Buat open play</Link>
+            )
+          }
+          description={
+            sport || date
+              ? "Coba ubah cabang olahraga atau tanggal pencarian."
+              : "Belum ada sesi terbuka saat ini. Buat sesi pertamamu dan ajak teman main."
+          }
           title="Belum ada open play"
         />
       ) : null}
@@ -88,54 +107,57 @@ export function OpenPlayList() {
 
 function OpenPlayCard({ openPlay, joinHref }: { openPlay: OpenPlayView; joinHref: string }) {
   const start = new Date(openPlay.startsAt);
-  const dateTime = start.toLocaleString("id-ID", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const end = new Date(openPlay.endsAt);
+  const time = (value: Date) => value.toLocaleTimeString("id-ID", { timeStyle: "short" });
+  const remaining = Math.max(0, openPlay.quota - openPlay.confirmed);
+  const isOpen = openPlay.status === "open" && remaining > 0;
+  const status =
+    openPlay.status === "open"
+      ? remaining > 0
+        ? remaining <= 2
+          ? { label: `Sisa ${remaining} slot`, tone: "warning" as const }
+          : { label: "Terbuka", tone: "success" as const }
+        : { label: "Penuh", tone: "neutral" as const }
+      : openPlay.status === "cancelled"
+        ? { label: "Dibatalkan", tone: "danger" as const }
+        : { label: openPlayStatus(openPlay.status), tone: "neutral" as const };
+  const detailHref = `/open-play/${openPlay.id}`;
 
   return (
-    <PostCard
-      authorName={openPlay.venueName}
-      body={openPlayStatus(openPlay.status)}
-      replyHref={`/open-play/${openPlay.id}`}
-      sport={SPORT_LABEL[openPlay.sport]}
-      time={dateTime}
+    <ListingCard
+      actions={
+        <>
+          <Link className={styles.secondaryAction} href={detailHref}>
+            Detail
+          </Link>
+          {isOpen ? (
+            <Link className={styles.primaryAction} href={joinHref}>
+              Gabung
+            </Link>
+          ) : null}
+        </>
+      }
+      dateBlock={{
+        weekday: start.toLocaleDateString("id-ID", { weekday: "short" }),
+        day: start.toLocaleDateString("id-ID", { day: "numeric" }),
+        month: start.toLocaleDateString("id-ID", { month: "short" }),
+      }}
+      eyebrow={SPORT_LABEL[openPlay.sport]}
+      href={detailHref}
+      meta={[
+        { icon: "clock", label: `${time(start)} – ${time(end)}` },
+        { icon: "court", label: `${openPlay.venueName} · ${openPlay.courtName}` },
+        ...(openPlay.distanceM !== undefined
+          ? [{ icon: "pin" as const, label: `${(openPlay.distanceM / 1000).toFixed(1)} km` }]
+          : []),
+      ]}
+      price={{
+        value: openPlay.price === 0 ? "Gratis" : rupiah(openPlay.price),
+        caption: openPlay.price === 0 ? undefined : "per pemain",
+      }}
+      progress={{ label: "Pemain terdaftar", max: openPlay.quota, value: openPlay.confirmed }}
+      status={status}
       title={`${SPORT_LABEL[openPlay.sport]} di ${openPlay.venueName}`}
-    >
-      <div className={styles.detailGrid}>
-        <div>
-          <strong>Waktu</strong>
-          {formatTimeRange(openPlay.startsAt, openPlay.endsAt)}
-        </div>
-        <div>
-          <strong>Lokasi</strong>
-          {openPlay.venueName} · {openPlay.courtName}
-          {openPlay.distanceM !== undefined
-            ? ` · ${(openPlay.distanceM / 1000).toFixed(1)} km`
-            : ""}
-        </div>
-        <div>
-          <strong>Slot terisi</strong>
-          {openPlay.confirmed} dari {openPlay.quota}
-        </div>
-        <div>
-          <strong>Biaya</strong>
-          {openPlay.price === 0 ? "Gratis" : rupiah(openPlay.price)}
-        </div>
-        <div>
-          <strong>Level</strong>
-          Level belum dicantumkan
-        </div>
-      </div>
-      <div className={styles.cardActions}>
-        <Link className={styles.primaryAction} href={joinHref}>
-          Gabung
-        </Link>
-        <span className={styles.muted}>{openPlayStatus(openPlay.status)}</span>
-      </div>
-    </PostCard>
+    />
   );
 }

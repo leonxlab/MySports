@@ -1,17 +1,17 @@
 .page {
-  --feed-bg: #0d1117;
-  --feed-panel: #151a22;
-  --feed-border: #242b35;
-  --feed-text: #e7edf5;
-  --feed-muted: #8d99a8;
-  --feed-accent: #38aef0;
+  --feed-bg: var(--color-canvas);
+  --feed-panel: var(--color-surface);
+  --feed-border: var(--color-border);
+  --feed-text: var(--color-text);
+  --feed-muted: var(--color-muted);
+  --feed-accent: var(--color-primary);
   display: flex;
   min-height: 100vh;
   min-height: 100svh;
   flex-direction: column;
-  background: #0d1117;
-  color: #e7edf5;
-  color-scheme: dark;
+  background: var(--color-canvas);
+  color: var(--color-text);
+  color-scheme: inherit;
 }
 
 .header {
@@ -20,8 +20,8 @@
   justify-content: space-between;
   min-height: 64px;
   padding: 8px max(16px, calc((100vw - 560px) / 2));
-  border-bottom: 1px solid #242b35;
-  background: #0d1117;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-canvas);
 }
 
 .headerContent {
@@ -38,11 +38,11 @@
   height: 34px;
   place-items: center;
   border-radius: 50%;
-  color: #e7edf5;
+  color: var(--color-text);
 }
 
 .backButton:hover {
-  background: #151a22;
+  background: var(--color-surface);
 }
 
 .headerTitle {
@@ -61,7 +61,7 @@
 }
 
 .headerTitle p {
-  color: #8d99a8;
+  color: var(--color-muted);
   font-size: 11px;
   line-height: 1.35;
 }
@@ -107,7 +107,7 @@
 .sportLabel {
   display: block;
   margin: 2px 0 8px;
-  color: #8d99a8;
+  color: var(--color-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -123,22 +123,22 @@
 .sportChip {
   min-height: 33px;
   padding: 0 13px;
-  border: 1px solid #29313b;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
   background: transparent;
-  color: #e7edf5;
+  color: var(--color-text);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sportChip:hover {
-  border-color: #506072;
+  border-color: var(--color-primary);
 }
 
 .sportSelected {
-  border-color: #38aef0;
-  background: #38aef0;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
   color: #fff;
 }
 
@@ -147,7 +147,7 @@
   width: 100%;
   border: 0;
   background: transparent;
-  color: #e7edf5;
+  color: var(--color-text);
   font: inherit;
 }
 
@@ -169,20 +169,20 @@
 
 .titleInput::placeholder,
 .bodyInput::placeholder {
-  color: #8d99a8;
+  color: var(--color-muted);
   opacity: 1;
 }
 
 .titleInput:focus-visible,
 .bodyInput:focus-visible {
-  outline: 2px solid #38aef0;
+  outline: 2px solid var(--color-primary);
   outline-offset: 4px;
 }
 
 .error {
   margin: 0 0 10px;
-  color: #ff9a9a;
-  font-size: 12px;
+  color: #dc2626;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -192,7 +192,7 @@
   justify-content: space-between;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid #242b35;
+  border-top: 1px solid var(--color-border);
 }
 
 .attachments {
@@ -206,7 +206,7 @@
   align-items: center;
   gap: 10px;
   max-width: 100%;
-  color: #8d99a8;
+  color: var(--color-muted);
   cursor: pointer;
   font-size: 11px;
   line-height: 1.4;
@@ -214,7 +214,7 @@
 
 .uploadButton svg {
   flex: 0 0 20px;
-  color: #38aef0;
+  color: var(--color-primary);
 }
 
 .fileInput {
@@ -228,13 +228,13 @@
 }
 
 .attachments:focus-within .uploadButton {
-  outline: 2px solid #38aef0;
+  outline: 2px solid var(--color-primary);
   outline-offset: 4px;
 }
 
 .uploadProgress {
   margin: 6px 0 0 30px;
-  color: #8d99a8;
+  color: var(--color-muted);
   font-size: 11px;
 }
 
@@ -244,11 +244,11 @@
   padding: 0 20px;
   border: 0;
   border-radius: 999px;
-  background: #38aef0;
+  background: var(--color-primary);
   color: #fff;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -264,7 +264,7 @@
 .sessionStatus {
   width: min(100% - 36px, 560px);
   margin: 24px auto;
-  color: #8d99a8;
+  color: var(--color-muted);
   font-size: 13px;
 }
 

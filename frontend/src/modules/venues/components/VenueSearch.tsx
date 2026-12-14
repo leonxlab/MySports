@@ -7,7 +7,7 @@ import {
   ChipFilter,
   EmptyState,
   FeedShell,
-  PostCard,
+  ListingCard,
   RightPanel,
   Skeleton,
 } from "@/components/feed";
@@ -69,7 +69,9 @@ export function VenueSearch() {
         </Link>
       </RightPanel>
       <RightPanel title="Tips pencarian">
-        <p className={styles.muted}>Cari kabupaten/kota atau pilih titik langsung di peta, lalu atur radius.</p>
+        <p className={styles.muted}>
+          Cari kabupaten/kota atau pilih titik langsung di peta, lalu atur radius.
+        </p>
       </RightPanel>
       <RightPanel title="Peminjaman lapangan">
         <p className={styles.muted}>
@@ -153,43 +155,55 @@ function VenueCard({ venue, userIsLoggedIn }: { venue: VenueView; userIsLoggedIn
   const startingPrice = activeCourts.length
     ? Math.min(...activeCourts.map((court) => court.pricePerHour))
     : null;
-  const bookingHref = userIsLoggedIn ? `/venues/${venue.id}` : "/login";
+  const detailHref = `/venues/${venue.id}`;
+  const bookingHref = userIsLoggedIn ? detailHref : "/login";
+  const initials = venue.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
 
   return (
-    <PostCard
-      authorName={venue.name}
-      body={venue.address ?? "Alamat belum tersedia."}
-      replyHref={`/venues/${venue.id}`}
-      sport={sports.join(" · ")}
-      time={venue.distanceM !== undefined ? `${(venue.distanceM / 1000).toFixed(1)} km` : undefined}
+    <ListingCard
+      actions={
+        <>
+          <Link className={styles.secondaryAction} href={detailHref}>
+            Lihat jadwal
+          </Link>
+          <Link className={styles.primaryAction} href={bookingHref}>
+            Pinjam
+          </Link>
+        </>
+      }
+      avatar={initials}
+      eyebrow={sports.join(" · ") || "Lapangan"}
+      href={detailHref}
+      meta={[
+        { icon: "pin", label: venue.address ?? "Alamat belum tersedia" },
+        { icon: "court", label: `${activeCourts.length} lapangan aktif` },
+        ...(venue.distanceM !== undefined
+          ? [
+              {
+                icon: "pin" as const,
+                label: `${(venue.distanceM / 1000).toFixed(1)} km dari titik`,
+              },
+            ]
+          : []),
+      ]}
+      price={
+        startingPrice === null
+          ? undefined
+          : startingPrice === 0
+            ? { value: "Gratis" }
+            : { value: rupiah(startingPrice), caption: "mulai per jam" }
+      }
+      status={
+        activeCourts.length
+          ? { label: "Bisa dipinjam", tone: "success" }
+          : { label: "Belum ada lapangan aktif", tone: "neutral" }
+      }
       title={venue.name}
-    >
-      <div className={styles.detailGrid}>
-        <div>
-          <strong>Lapangan aktif</strong>
-          {activeCourts.length} court
-        </div>
-        <div>
-          <strong>Tarif mulai</strong>
-          {startingPrice === null ? "Belum tersedia" : `${rupiah(startingPrice)}/jam`}
-        </div>
-        <div>
-          <strong>Jam operasional</strong>
-          Belum tersedia
-        </div>
-        <div>
-          <strong>Foto</strong>
-          Belum tersedia
-        </div>
-      </div>
-      <div className={styles.cardActions}>
-        <Link className={styles.secondaryAction} href={`/venues/${venue.id}`}>
-          Lihat jadwal
-        </Link>
-        <Link className={styles.primaryAction} href={bookingHref}>
-          Pinjam lapangan
-        </Link>
-      </div>
-    </PostCard>
+    />
   );
 }

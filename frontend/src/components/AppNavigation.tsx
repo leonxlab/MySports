@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMe } from "@/modules/accounts/components/SessionProvider";
 import {
   LogoutButton,
@@ -25,6 +25,7 @@ function activeItem(pathname: string): FeedNavItem | null {
   if (pathname.startsWith("/venues") || pathname.startsWith("/owner/venues")) return "venues";
   if (pathname.startsWith("/equipment")) return "equipment";
   if (pathname.startsWith("/notifications")) return "notifications";
+  if (pathname.startsWith("/vip")) return "vip";
   if (pathname === "/") return "home";
   return null;
 }
@@ -44,8 +45,32 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
   const { user, me } = useMe();
   const [profileOpen, setProfileOpen] = useState(false);
   const hidden = isScoringPage(pathname);
+  const onAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register");
   const closeProfile = useCallback(() => setProfileOpen(false), []);
-  useEffect(() => setProfileOpen(false), [pathname]);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    setProfileOpen(false);
+    menuRef.current?.removeAttribute("open");
+  }, [pathname]);
+  useEffect(() => {
+    function closeMenu(event: MouseEvent | KeyboardEvent) {
+      const menu = menuRef.current;
+      if (!menu?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        menu.removeAttribute("open");
+        menu.querySelector("summary")?.focus();
+        return;
+      }
+      if (!menu.contains(event.target as Node)) menu.removeAttribute("open");
+    }
+    document.addEventListener("click", closeMenu);
+    document.addEventListener("keydown", closeMenu);
+    return () => {
+      document.removeEventListener("click", closeMenu);
+      document.removeEventListener("keydown", closeMenu);
+    };
+  }, []);
   const name = me?.display_name ?? user?.email?.split("@")[0] ?? "Kamu";
   const initials = name
     .split(/\s+/)
@@ -70,10 +95,10 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                 <Image
                   alt=""
                   className={styles.brandMark}
-                  height={1313}
+                  height={57}
                   priority
                   src="/brand/peluit-mark.png"
-                  width={882}
+                  width={38}
                 />
                 <span className={styles.brandWord}>ELUIT</span>
               </Link>
@@ -92,11 +117,50 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
               <div className={styles.topbarActions}>
-                <Link className={styles.compose} href={user ? "/coach/open-play/new" : "/login"}>
-                  Buat sesi
+                <Link
+                  aria-current={active === "vip" ? "page" : undefined}
+                  className={styles.vipLink}
+                  href="/vip"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="none"
+                    height="16"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    viewBox="0 0 24 24"
+                    width="16"
+                  >
+                    <path d="m3 8 4 3 5-6 5 6 4-3-2 11H5L3 8Z" />
+                  </svg>
+                  VIP
                 </Link>
-                <details className={styles.utilityMenu}>
-                  <summary>Menu</summary>
+                {!onAuthPage ? (
+                  <Link className={styles.compose} href={user ? "/coach/open-play/new" : "/login"}>
+                    <span aria-hidden="true" className={styles.composePlus}>
+                      +
+                    </span>
+                    Buat sesi
+                  </Link>
+                ) : null}
+                <details className={styles.utilityMenu} ref={menuRef}>
+                  <summary aria-label="Menu lainnya">
+                    <svg
+                      aria-hidden="true"
+                      fill="none"
+                      height="18"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeWidth="2"
+                      viewBox="0 0 24 24"
+                      width="18"
+                    >
+                      <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                    <span className={styles.utilityMenuLabel}>Menu</span>
+                  </summary>
                   <div className={styles.utilityMenuPanel}>
                     {visibleUtilities.map((item) => (
                       <Link
@@ -144,9 +208,9 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                       </span>
                     )}
                   </button>
-                ) : (
+                ) : onAuthPage ? null : (
                   <Link className={styles.loginButton} href="/login">
-                    Login
+                    Masuk
                   </Link>
                 )}
               </div>

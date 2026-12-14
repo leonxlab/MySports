@@ -16,6 +16,7 @@ import {
 import { feedApi } from "../api";
 import type { FeedContentKind, FeedFilters, FeedFormat, FeedItem, FeedPage } from "../types";
 import type { CommunitySport } from "@/modules/community/types";
+import { VipPromoCard } from "@/modules/vip";
 
 const sports: { value: CommunitySport; label: string }[] = [
   { value: "basketball", label: "Basket" },
@@ -111,6 +112,8 @@ function Icon({ name }: { name: IconName }) {
   );
 }
 
+const radiusOptions = [10, 25, 50, 100];
+
 interface Location {
   latitude: number;
   longitude: number;
@@ -173,6 +176,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const loadPage = useCallback(
     async (filters: FeedFilters) => {
@@ -220,7 +224,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
     return () => {
       active = false;
     };
-  }, [loadPage, makeFilters, tab, user]);
+  }, [loadPage, makeFilters, tab, user, reloadKey]);
 
   async function loadMore() {
     if (!page.next_cursor) return;
@@ -251,9 +255,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         });
-        setLocationMessage(
-          "Lokasi digunakan untuk hasil feed ini dan tidak ditulis ke riwayat sinyal.",
-        );
+        setLocationMessage("Menampilkan aktivitas di sekitarmu. Lokasimu tidak disimpan.");
       },
       (cause) => {
         setRadius("");
@@ -266,6 +268,21 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
       },
       { enableHighAccuracy: false, maximumAge: 300_000, timeout: 10_000 },
     );
+  }
+
+  const hasFilters = Boolean(sport || contentKind || format || radius || location);
+
+  function clearLocation() {
+    setLocation(null);
+    setRadius("");
+    setLocationMessage(null);
+  }
+
+  function resetFilters() {
+    setSport("");
+    setContentKind("");
+    setFormat("");
+    clearLocation();
   }
 
   const header = showTabs ? (
@@ -309,21 +326,7 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
 
   const rightPanel = (
     <>
-      <RightPanel title="Filter cepat">
-        <label>
-          Jenis
-          <select
-            onChange={(event) => setContentKind(event.target.value as FeedContentKind | "")}
-            value={contentKind}
-          >
-            <option value="">Semua</option>
-            {contentKinds.map((kind) => (
-              <option key={kind.value} value={kind.value}>
-                {kind.label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <RightPanel title="Filter lainnya">
         <label>
           Format
           <select
@@ -338,39 +341,33 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
             ))}
           </select>
         </label>
-        <label>
-          Jarak
-          <select
-            disabled={!location}
-            onChange={(event) => setRadius(event.target.value ? Number(event.target.value) : "")}
-            value={radius}
-          >
-            <option value="">Semua jarak</option>
-            {[10, 25, 50, 100].map((distance) => (
-              <option key={distance} value={distance}>
-                {distance} km
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="home-location-primary" onClick={requestLocation} type="button">
-          <Icon name="location" />
-          Gunakan lokasi
-        </button>
         {location ? (
-          <button
-            className="home-clear-location"
-            onClick={() => {
-              setLocation(null);
-              setRadius("");
-              setLocationMessage("Lokasi dihapus dari tampilan ini.");
-            }}
-            type="button"
-          >
-            Hapus lokasi
+          <label>
+            Jarak
+            <select
+              onChange={(event) => setRadius(event.target.value ? Number(event.target.value) : "")}
+              value={radius}
+            >
+              <option value="">Semua jarak</option>
+              {radiusOptions.map((distance) => (
+                <option key={distance} value={distance}>
+                  {distance} km
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="home-panel-hint">
+            Aktifkan lokasi untuk menyaring hasil berdasarkan jarak.
+          </p>
+        )}
+        {hasFilters ? (
+          <button className="home-clear-location" onClick={resetFilters} type="button">
+            Reset semua filter
           </button>
         ) : null}
       </RightPanel>
+      <VipPromoCard />
       <RightPanel title="Komunitas untukmu">
         <p>Temukan teman latihan dan diskusi olahraga yang kamu minati.</p>
         <Link className="home-community-link" href="/community/groups">
@@ -435,9 +432,33 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
                   ))}
                 </select>
               </label>
-              <button className="home-hero-location" onClick={requestLocation} type="button">
+              {location ? (
+                <label>
+                  Jarak
+                  <select
+                    onChange={(event) =>
+                      setRadius(event.target.value ? Number(event.target.value) : "")
+                    }
+                    value={radius}
+                  >
+                    <option value="">Semua jarak</option>
+                    {radiusOptions.map((distance) => (
+                      <option key={distance} value={distance}>
+                        Dalam {distance} km
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <button
+                aria-pressed={!!location}
+                className={`home-hero-location${location ? " is-active" : ""}`}
+                onClick={location ? clearLocation : requestLocation}
+                title={location ? "Matikan lokasi" : "Gunakan lokasimu saat ini"}
+                type="button"
+              >
                 <Icon name="location" />
-                {location ? "Lokasi aktif" : "Gunakan lokasi"}
+                {location ? "Lokasi aktif ✕" : "Dekat saya"}
               </button>
             </div>
             {locationMessage ? (
@@ -479,19 +500,42 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
 
         {tab === "following" ? (
           <EmptyState
-            description="Feed Mengikuti belum tersedia karena layanan untuk akun yang diikuti belum disediakan."
-            title="Belum ada feed Mengikuti"
+            action={<Link href="/community/groups">Jelajahi komunitas</Link>}
+            description="Segera hadir: aktivitas dari pemain dan komunitas yang kamu ikuti akan muncul di sini."
+            title="Feed Mengikuti segera hadir"
           />
         ) : null}
         {error ? (
-          <p className="home-error" role="alert">
-            {error}
-          </p>
+          <div className="home-error" role="alert">
+            <span>Feed gagal dimuat. Periksa koneksi lalu coba lagi.</span>
+            <button
+              onClick={() => {
+                setError(null);
+                setReloadKey((key) => key + 1);
+              }}
+              type="button"
+            >
+              Coba lagi
+            </button>
+          </div>
         ) : null}
         {loading ? <Skeleton /> : null}
         {!loading && !error && !page.items.length && tab !== "following" ? (
           <EmptyState
-            description="Coba ubah filter olahraga atau jelajahi postingan terbaru."
+            action={
+              hasFilters ? (
+                <button className="home-reset-button" onClick={resetFilters} type="button">
+                  Reset filter
+                </button>
+              ) : (
+                <Link href={user ? "/community/new" : "/login"}>Buat postingan pertama</Link>
+              )
+            }
+            description={
+              hasFilters
+                ? "Coba ubah atau reset filter untuk melihat lebih banyak aktivitas."
+                : "Belum ada aktivitas. Jadilah yang pertama berbagi!"
+            }
             title="Belum ada konten yang cocok"
           />
         ) : null}
@@ -517,10 +561,6 @@ function FeedPage({ initialTab, showTabs }: { initialTab: "home" | "explore"; sh
             {loadingMore ? "Memuat…" : "Muat lebih banyak"}
           </button>
         ) : null}
-        <p className="home-footnote">
-          Feed saat ini menampilkan thread komunitas. Integrasi open play dan lapangan menunggu API
-          sumber dari pemilik modulnya.
-        </p>
       </main>
     </FeedShell>
   );

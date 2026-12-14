@@ -64,10 +64,10 @@
 
 .topNavLink {
   flex: 0 0 auto;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 999px;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -88,10 +88,43 @@
 }
 
 .topbarActions .compose {
-  min-height: 38px;
+  gap: 6px;
+  min-height: 40px;
   margin: 0;
-  padding: 8px 14px;
-  font-size: 13px;
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+.vipLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgb(245 184 46 / 65%);
+  border-radius: 999px;
+  background: rgb(245 184 46 / 12%);
+  color: #9a6700;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.vipLink:hover,
+.vipLink[aria-current="page"] {
+  background: rgb(245 184 46 / 24%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .vipLink {
+    color: #ffd877;
+  }
+}
+
+.composePlus {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .accountButton {
@@ -120,25 +153,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  padding: 0 12px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   color: var(--color-text);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   list-style: none;
+  user-select: none;
+}
+
+.utilityMenu summary:hover {
+  background: var(--color-surface-muted);
 }
 
 .utilityMenu summary::-webkit-details-marker {
   display: none;
-}
-
-.utilityMenu summary::after {
-  margin-left: 7px;
-  color: var(--color-muted);
-  content: "⌄";
 }
 
 .utilityMenu[open] summary {
@@ -164,11 +197,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 9px;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 14px;
   text-decoration: none;
 }
 
@@ -427,11 +460,11 @@
   align-items: center;
   justify-content: center;
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 18px;
   border-radius: 999px;
   background: var(--feed-accent);
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -462,10 +495,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 14px 18px;
+  margin-top: 24px;
+  padding: 16px 4px;
   border-top: 1px solid var(--feed-border);
   color: var(--feed-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .legalFooter nav {
@@ -501,21 +535,22 @@
 }
 
 .panelCard h2 {
-  margin: 0 0 10px;
-  font-size: 15px;
+  margin: 0 0 8px;
+  font-size: 16px;
 }
 
 .panelCard label {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   margin: 10px 0;
   color: var(--feed-muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .panelCard select {
   width: 100%;
-  min-height: 36px;
+  min-height: 40px;
   padding: 6px 9px;
   border: 1px solid var(--feed-border);
   border-radius: 8px;
@@ -524,18 +559,14 @@
 }
 
 .panelCard p {
+  margin: 0 0 10px;
   color: var(--feed-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 @media (max-width: 900px) {
   .shell {
     grid-template-columns: minmax(0, 760px);
-  }
-
-  .loginButton {
-    min-height: 38px;
-    padding: 0 8px;
   }
 
   .rightPanel {
@@ -549,7 +580,7 @@
   }
 
   .appContent {
-    padding-bottom: 74px;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
   .topbarInner {
@@ -573,13 +604,24 @@
     display: none;
   }
 
-  .topbarActions .compose {
+  .topbarActions .compose,
+  .vipLink {
     display: none;
   }
 
   .utilityMenu summary {
-    min-height: 36px;
-    padding: 0 10px;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .utilityMenuLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 
   .utilityMenuPanel {
@@ -598,7 +640,7 @@
     display: flex;
     align-items: center;
     width: 100%;
-    height: calc(60px + env(safe-area-inset-bottom));
+    height: calc(64px + env(safe-area-inset-bottom));
     gap: 0;
     overflow-x: auto;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
@@ -612,21 +654,23 @@
   }
 
   .navLink {
-    flex: 1 0 54px;
-    min-width: 54px;
-    min-height: 48px;
+    flex: 1 0 58px;
+    justify-content: center;
+    min-width: 58px;
+    min-height: 54px;
     flex-direction: column;
-    gap: 2px;
-    padding: 5px 2px;
+    gap: 3px;
+    padding: 6px 2px;
     color: var(--feed-muted);
-    font-size: 10px;
+    font-size: 11px;
     text-decoration: none;
   }
 
   .navLink span {
     overflow: hidden;
     width: 100%;
-    font-size: 9px;
+    font-size: 11px;
+    font-weight: 600;
     line-height: 1.1;
     text-align: center;
     text-overflow: ellipsis;
@@ -634,8 +678,15 @@
   }
 
   .navLink.active {
-    background: var(--feed-soft);
+    background: transparent;
     color: var(--feed-accent);
+  }
+
+  .navLink.active svg {
+    padding: 2px 12px;
+    box-sizing: content-box;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--feed-accent) 14%, transparent);
   }
 
   .center {

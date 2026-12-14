@@ -449,13 +449,14 @@ export function CommunityListPage({ initialTab = "posts" }: { initialTab?: Commu
       ) : (
         <>
           <p className={pageStyles.inlineMessage} role="note">
-            Data contoh untuk pratinjau; bagian ini belum terhubung ke endpoint komunitas.
+            Pratinjau: fitur ini segera hadir. Data di bawah hanya contoh.
           </p>
           {groupTab === "open-play"
             ? sampleCommunityOpenPlays.map((activity) => (
                 <PostCard
                   authorName={activity.authorName}
                   body={activity.body}
+                  hideActions
                   key={activity.id}
                   sport={activity.sport}
                   time={activity.time}
@@ -466,6 +467,7 @@ export function CommunityListPage({ initialTab = "posts" }: { initialTab?: Commu
                 <PostCard
                   authorName={member.name}
                   body="Anggota komunitas"
+                  hideActions
                   key={member.id}
                   sport={member.sport}
                 />

@@ -7,6 +7,7 @@ import {
   FeedShell,
   PostCard,
   RightPanel,
+  Skeleton,
   StatusPill,
   TabBar,
 } from "@/components/feed";
@@ -93,7 +94,9 @@ export function EquipmentFeed({
     setNotice(null);
     try {
       await equipmentApi.reviewRequest(itemId, requestId, status);
-      setNotice(status === "approved" ? "Permintaan pinjam disetujui." : "Permintaan pinjam ditolak.");
+      setNotice(
+        status === "approved" ? "Permintaan pinjam disetujui." : "Permintaan pinjam ditolak.",
+      );
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Permintaan pinjam gagal diperbarui.");
@@ -122,7 +125,9 @@ export function EquipmentFeed({
   const rightPanel = (
     <>
       <RightPanel title="Bagikan alat">
-        <p className={styles.muted}>Tawarkan alat atau lihat permintaan pinjaman dari pemain lain.</p>
+        <p className={styles.muted}>
+          Tawarkan alat atau lihat permintaan pinjaman dari pemain lain.
+        </p>
         <Link className={styles.panelAction} href="/equipment/new">
           Buat postingan alat
         </Link>
@@ -147,7 +152,7 @@ export function EquipmentFeed({
           {notice}
         </p>
       ) : null}
-      {loading ? <p role="status">Memuat daftar alat...</p> : null}
+      {loading ? <Skeleton rows={3} /> : null}
       {!loading && !items.length ? (
         <EmptyState
           description="Belum ada penawaran atau permintaan alat yang cocok."
@@ -161,9 +166,7 @@ export function EquipmentFeed({
           item={item}
           userId={user?.id ?? null}
           onRequest={(period, quantity) => void requestItem(item, period, quantity)}
-          onRequestStatus={(requestId, status) =>
-            void reviewRequest(item.id, requestId, status)
-          }
+          onRequestStatus={(requestId, status) => void reviewRequest(item.id, requestId, status)}
         />
       ))}
     </FeedShell>
@@ -195,7 +198,10 @@ function EquipmentPost({
   return (
     <PostCard
       authorName={item.owner?.display_name ?? "Pemain"}
-      body={item.description ?? (item.kind === "offer" ? "Menawarkan alat untuk dipinjam." : "Mencari alat untuk dipinjam.")}
+      body={
+        item.description ??
+        (item.kind === "offer" ? "Menawarkan alat untuk dipinjam." : "Mencari alat untuk dipinjam.")
+      }
       replyHref={`/equipment/${item.id}`}
       sport={item.sport ?? ""}
       time={new Date(item.created_at).toLocaleString("id-ID")}
@@ -262,7 +268,11 @@ function EquipmentPost({
                 type="number"
                 value={quantity}
               />
-              <button className={styles.primaryAction} disabled={actingId === item.id} type="submit">
+              <button
+                className={styles.primaryAction}
+                disabled={actingId === item.id}
+                type="submit"
+              >
                 {actingId === item.id ? "Mengirim..." : "Ajukan pinjam"}
               </button>
             </form>

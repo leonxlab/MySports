@@ -1,10 +1,10 @@
 .layout {
-  --page-bg: #0d1117;
-  --page-panel: #151a22;
-  --page-border: #242b35;
-  --page-text: #e7edf5;
-  --page-muted: #8d99a8;
-  --page-accent: #38aef0;
+  --page-bg: var(--color-canvas);
+  --page-panel: var(--color-surface);
+  --page-border: var(--color-border);
+  --page-text: var(--color-text);
+  --page-muted: var(--color-muted);
+  --page-accent: var(--color-primary);
   display: grid;
   grid-template-columns: minmax(210px, 276px) minmax(0, 450px) minmax(230px, 1fr);
   width: 100%;
@@ -12,7 +12,7 @@
   margin: 0 auto;
   background: var(--page-bg);
   color: var(--page-text);
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 
 .sidebar {
@@ -52,7 +52,7 @@
 
 .navLink:hover,
 .active {
-  background: #171e27;
+  background: var(--color-surface-muted);
 }
 
 .active {
