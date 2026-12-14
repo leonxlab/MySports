@@ -64,7 +64,7 @@
   <label>Nilai tembakan <select id="points"><option value="2">2 poin</option><option value="3">3 poin</option><option value="1">1 poin</option></select></label>
   <button id="manualHome" type="button">+ Home manual</button>
   <button id="manualAway" type="button">+ Away manual</button>
-  <label><input id="track" type="checkbox" checked> Ikuti ring tiap frame (kamera bergerak)</label>
+  <label><input id="track" type="checkbox" checked> Cari ulang ring tiap detik (ring atau kamera bergerak)</label>
   <label>Keyakinan bola minimal <input id="conf" type="range" min="0.05" max="0.9" step="0.05" value="0.15">
     <span id="confValue">0.15</span></label>
 </div>
@@ -105,6 +105,8 @@ const HISTORY_MS = 5000;
 const SERVER_CONF = 0.05;   // server diminta deteksi serendah ini; disaring lagi di halaman
 const NEAR_RIM = 3;         // bola dalam 3 lebar ring dari ring cukup berkeyakinan SERVER_CONF
 const PERSON_CONF = 0.35;
+// Label bola: "sports ball" (COCO) atau "basketball" (model fine-tune basket).
+const isBall = (d) => d.label === "sports ball" || d.label === "basketball";
 const entries = [];
 
 const need = () => (mode === "half" ? 1 : 2);
@@ -126,7 +128,14 @@ function stop() {
   source = null;
 }
 
-function newTrail() { recent = []; lastBall = null; history = []; for (const r of rims) { r.trail = []; r.lastMade = -Infinity; } }
+// Pencarian ulang ring: tiap RELOCK_MS, posisi ring diganti dengan deteksi model ring terbaru (boleh melompat jauh).
+// Di antaranya, follow() menggeser ring sedikit demi sedikit tiap frame.
+const RELOCK_MS = 1000;
+const RELOCK_CONF = 0.5;
+let lastRelock = -Infinity;
+let rimModel = null; // nama bobot model ring dari /status; null = hanya tebakan warna
+
+function newTrail() { recent = []; lastBall = null; history = []; lastRelock = -Infinity; for (const r of rims) { r.trail = []; r.lastMade = -Infinity; } }
 
 // Pilih satu bola dari kandidat frame ini, atau null.
 function chooseBall(balls, tMs) {
@@ -260,11 +269,15 @@ function grabFrame() {
 // tMs = waktu frame (posisi video, atau jam perangkat untuk webcam)
 async function processFrame(tMs, mine) {
   if (!video.videoWidth) return;
-  const tracking = $("track").checked && rims.length > 0;
+  const tracking = $("track").checked;
   const query = "/detect?conf=" + SERVER_CONF + (tracking ? "&rims=" + need() : "");
   const data = await api(query, { method: "POST", body: await grabFrame() });
   if (mine !== run) return;
-  if (tracking) follow(data.rims.rims);
+  if (tracking && data.rims) {
+    // tMs < lastRelock: video diulang dari awal
+    const due = rims.length < need() || tMs - lastRelock >= RELOCK_MS || tMs < lastRelock;
+    if (!(due && relock(data.rims, tMs))) follow(data.rims.rims);
+  }
   // Saring: orang yakin; bola ikut slider, kecuali dekat ring (bola di jaring sering berkeyakinan rendah).
   const minConf = Number($("conf").value);
   const nearRim = (d) => rims.some((r) => {
@@ -273,7 +286,7 @@ async function processFrame(tMs, mine) {
   });
   data.detections = data.detections.filter((d) =>
     d.label === "person" ? d.confidence >= PERSON_CONF
-      : d.label === "sports ball" ? d.confidence >= minConf || nearRim(d) : false);
+      : isBall(d) ? d.confidence >= minConf || nearRim(d) : false);
   const persons = data.detections.filter((d) => d.label === "person").map((d) => {
     const rgb = shirtColor(d.box);
     return { box: d.box, rgb, team: teamByColor(rgb) };
@@ -283,7 +296,7 @@ async function processFrame(tMs, mine) {
   draw();
   if (!counting || rims.length < need()) return;
 
-  const ball = chooseBall(data.detections.filter((d) => d.label === "sports ball"), tMs);
+  const ball = chooseBall(data.detections.filter(isBall), tMs);
   history.push({ t: tMs, ball, persons });
   history = history.filter((f) => f.t >= tMs - HISTORY_MS);
   if (!ball) return;
@@ -320,6 +333,25 @@ async function processFrame(tMs, mine) {
   }
 }
 
+// Ganti posisi ring dengan deteksi model ring (urut kiri ke kanan). Hanya bila model yakin menemukan semua ring;
+// bila tidak, ring lama dipertahankan. Jejak bola disimpan relatif ke ring, jadi tetap berlaku setelah ring pindah.
+function relock(res, tMs) {
+  if (!rimModel || res.source !== rimModel) return false; // tebakan warna terlalu mudah salah untuk memindahkan ring
+  const found = res.rims.filter((r) => r.conf >= RELOCK_CONF).sort((a, b) => a.x1 - b.x1);
+  if (found.length < need()) return false;
+  if (rims.length < need()) {
+    setRims(found.slice(0, need()), res.source);
+    if (!counting) guide("Ring ditemukan otomatis. Klik Mulai hitung.");
+  } else {
+    rims.forEach((rim, i) => {
+      const f = found[i];
+      Object.assign(rim, { x1: f.x1, y1: f.y1, x2: f.x2, y2: f.y2, w: f.x2 - f.x1, from: res.source });
+    });
+  }
+  lastRelock = tMs;
+  return true;
+}
+
 // Geser tiap ring ke deteksi yakin (>= 0,5) terdekat, maksimal 1 lebar ring per frame: kamera bergeser
 // sedikit demi sedikit, lompatan jauh hampir selalu benda lain. Tanpa yang cocok, ring tetap di tempat.
 function follow(found) {
@@ -349,7 +381,7 @@ function draw() {
   ctx.font = Math.round(16 * unit) + "px system-ui, sans-serif";
   let balls = 0, people = 0;
   for (const d of lastData ? lastData.detections : []) {
-    if (d.label !== "sports ball") continue;
+    if (!isBall(d)) continue;
     balls++;
     const [x1, y1, x2, y2] = d.box;
     ctx.strokeStyle = ctx.fillStyle = "#ff9500";
@@ -590,6 +622,7 @@ $("swap").onclick = () => {
 $("conf").oninput = () => { $("confValue").textContent = Number($("conf").value).toFixed(2); };
 
 api("/status").then((s) => {
+  rimModel = s.rimModel;
   const where = s.gpu ? s.gpu + " (CUDA " + s.cuda + ", VRAM " + s.vramUsedMB + "/" + s.vramTotalMB + " MB)" : s.device + " (tanpa GPU)";
   $("status").textContent = (s.modelReady ? "Siap: " + s.model + " di " + where : "Bobot " + s.model + " belum ada") +
     " · Ring: " + (s.rimModel ? "model " + s.rimModel : "deteksi warna oranye (belum ada model ring)");
