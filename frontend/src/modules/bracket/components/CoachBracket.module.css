@@ -11,7 +11,7 @@
 .restingCard {
   overflow: hidden;
   border: 1px solid var(--focus-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--focus-panel);
 }
 
@@ -60,7 +60,7 @@
   display: inline-flex;
   padding: 3px;
   border: 1px solid var(--focus-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--focus-bg);
 }
 
@@ -68,7 +68,7 @@
   min-width: 62px;
   min-height: 34px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--focus-muted);
   font-size: 12px;
@@ -117,7 +117,7 @@
 .createAllButton {
   width: 100%;
   min-height: 44px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--focus-accent);
   color: #fff;
   font-size: 12px;
@@ -133,7 +133,7 @@
 .swapHint {
   margin: 0;
   padding: 11px 13px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--focus-accent) 18%, var(--focus-panel));
   color: var(--focus-text);
   font-size: 12px;
@@ -155,7 +155,7 @@
   min-height: 61px;
   padding: 10px 12px;
   border: 1px solid var(--focus-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--focus-bg);
   color: var(--focus-text);
   text-align: left;
@@ -181,7 +181,7 @@
 }
 
 .courtCard {
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .courtHeader {
@@ -235,7 +235,7 @@
   min-height: 43px;
   padding: 6px 9px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--focus-bg);
   color: var(--focus-text);
   font-size: 12px;
@@ -283,7 +283,7 @@
   min-height: 38px;
   align-items: center;
   border: 1px solid var(--focus-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   color: var(--focus-accent);
   font-size: 12px;
   text-decoration: none;
@@ -305,7 +305,7 @@
   margin: 0;
   padding: 16px;
   border: 1px dashed var(--focus-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   color: var(--focus-muted);
   font-size: 13px;
 }

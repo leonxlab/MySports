@@ -1,6 +1,6 @@
 .page {
   --auth-accent: #38aef0;
-  --auth-panel: linear-gradient(160deg, #0b5f9e 0%, #0a3a63 100%);
+  --auth-panel: var(--color-navy);
   --auth-surface: var(--color-canvas);
   --auth-card: var(--color-surface);
   --auth-text: var(--color-text);
@@ -20,7 +20,7 @@
 
 @media (prefers-color-scheme: dark) {
   .page {
-    --auth-panel: linear-gradient(160deg, #0f3550 0%, #0b1e2d 100%);
+    --auth-panel: var(--color-navy);
     --auth-field: #10151c;
     --auth-link: #50b8f5;
   }
@@ -32,7 +32,15 @@
   justify-content: center;
   min-width: 0;
   padding: clamp(32px, 5vw, 72px);
-  background: var(--auth-panel);
+  background-color: var(--auth-panel);
+  background-image:
+    linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(140deg, var(--color-navy) 35%, var(--color-navy-2) 100%);
+  background-size:
+    32px 32px,
+    32px 32px,
+    auto;
 }
 
 .brand {
@@ -52,9 +60,9 @@
 }
 
 .brandWord {
-  font-size: clamp(32px, 4vw, 42px);
-  font-weight: 900;
-  letter-spacing: -0.055em;
+  font-size: clamp(30px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
   line-height: 1;
 }
 
@@ -89,8 +97,9 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 6%);
   color: #e0f2fe;
 }
 
@@ -143,7 +152,7 @@
   width: min(100%, 420px);
   padding: 32px;
   border: 1px solid var(--auth-border);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--auth-card);
   box-shadow: var(--shadow-card);
 }
@@ -155,8 +164,8 @@
 .title {
   margin: 0 0 5px;
   color: var(--auth-text);
-  font-size: 26px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.25;
 }
@@ -184,14 +193,14 @@
   min-height: 46px;
   padding: 0 13px;
   border: 1px solid var(--auth-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--auth-field);
   color: var(--auth-text);
 }
 
 .formCard input.fieldInput:not([type="checkbox"]):not([type="radio"]) {
   border: 1px solid var(--auth-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--auth-field);
   color: var(--auth-text);
   padding: 0 13px;
@@ -221,15 +230,15 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
-  border: 1px solid var(--auth-border);
-  border-radius: 999px;
+  min-height: 46px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
   background: var(--auth-card);
   color: var(--auth-text);
   cursor: pointer;
   font: inherit;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   text-align: center;
   text-decoration: none;
   transition:
@@ -313,7 +322,7 @@
 .errorMessage {
   margin: 14px 0 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -356,7 +365,7 @@
     padding: 0;
     overflow: hidden;
     border: 1px solid var(--auth-border);
-    border-radius: 23px;
+    border-radius: var(--radius-lg);
     background: var(--auth-card);
     box-shadow: var(--shadow-card);
   }

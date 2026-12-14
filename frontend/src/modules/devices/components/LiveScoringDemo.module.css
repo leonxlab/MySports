@@ -65,7 +65,7 @@
 .simBadge {
   background: #e7f4fc;
   border: 1px solid #cce7f7;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   color: #086ca9;
   font-size: 10px;
   font-weight: 800;
@@ -203,7 +203,7 @@
 .pausedPill {
   align-items: center;
   background: #e8f7f0;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   color: #11744f;
   display: inline-flex;
   font-size: 12px;
@@ -429,7 +429,7 @@
 .courtCaption {
   align-items: center;
   background: rgb(10 42 34 / 72%);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   bottom: 10px;
   color: #f1fff8;
   display: flex;

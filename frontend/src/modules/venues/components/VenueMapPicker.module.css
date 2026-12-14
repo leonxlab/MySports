@@ -17,7 +17,7 @@
   min-height: 42px;
   padding: 8px 14px;
   border-color: var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 14px;
@@ -30,7 +30,7 @@
 .searchRow button {
   min-height: 42px;
   padding: 6px 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--color-primary);
   font-size: 14px;
   font-weight: 700;
@@ -42,7 +42,7 @@
   overflow: hidden;
   width: 100%;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--color-surface-muted);
 }
 
@@ -54,7 +54,7 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--feed-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--feed-panel);
   color: var(--feed-muted);
 }
@@ -71,7 +71,7 @@
   right: 10px;
   min-height: 38px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--color-primary);
   box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
   font-size: 13px;

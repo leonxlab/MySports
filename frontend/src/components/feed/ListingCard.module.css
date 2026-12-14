@@ -2,19 +2,20 @@
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: 16px;
-  margin-bottom: 14px;
-  padding: 18px;
+  margin-bottom: 12px;
+  padding: 20px;
   border: 1px solid var(--feed-border, var(--color-border));
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--feed-panel, var(--color-surface));
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-xs);
   transition:
     border-color 140ms ease,
     transform 140ms ease;
 }
 
 .card:hover {
-  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-card);
 }
 
 .dateBlock,
@@ -24,29 +25,31 @@
   justify-items: center;
   width: 64px;
   height: 72px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
-  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
   text-align: center;
 }
 
 .dateBlock span {
+  color: var(--color-muted);
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .dateBlock strong {
-  font-size: 26px;
-  font-weight: 850;
+  font-size: 24px;
+  font-weight: 750;
   line-height: 1.05;
 }
 
 .avatar {
   height: 64px;
-  font-size: 22px;
-  font-weight: 850;
+  font-size: 20px;
+  font-weight: 700;
 }
 
 .body {
@@ -63,31 +66,44 @@
 }
 
 .eyebrow {
-  color: var(--color-primary);
-  font-size: 13px;
-  font-weight: 750;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .status {
-  padding: 3px 10px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
+}
+
+.status::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
 }
 
 .success {
-  background: rgb(22 163 74 / 12%);
-  color: #15803d;
+  background: color-mix(in srgb, var(--color-success) 11%, transparent);
+  color: var(--color-success);
 }
 
 .warning {
-  background: rgb(217 119 6 / 13%);
-  color: #b45309;
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  color: var(--color-warning);
 }
 
 .danger {
-  background: rgb(220 38 38 / 11%);
-  color: #b91c1c;
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
 }
 
 .neutral {
@@ -97,10 +113,10 @@
 
 .title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .title a {
@@ -154,8 +170,8 @@
 
 .track {
   overflow: hidden;
-  height: 8px;
-  border-radius: 999px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--color-surface-muted);
 }
 
@@ -163,7 +179,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-primary), #22c3a6);
+  background: var(--color-primary);
 }
 
 .footer {
@@ -182,8 +198,8 @@
 }
 
 .price strong {
-  font-size: 18px;
-  font-weight: 850;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .price span {
@@ -197,33 +213,17 @@
   gap: 8px;
 }
 
-@media (prefers-color-scheme: dark) {
-  .success {
-    color: #4ade80;
-  }
-
-  .warning {
-    color: #fbbf24;
-  }
-
-  .danger {
-    color: #f87171;
-  }
-}
-
 @media (max-width: 520px) {
   .card {
     grid-template-columns: 52px minmax(0, 1fr);
     gap: 12px;
     padding: 14px;
-    border-radius: 16px;
   }
 
   .dateBlock,
   .avatar {
     width: 52px;
     height: 62px;
-    border-radius: 13px;
   }
 
   .avatar {

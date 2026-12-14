@@ -1,6 +1,6 @@
 .profile {
-  max-width: 760px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   color: var(--feed-text);
 }
 
@@ -11,6 +11,7 @@
 .banner {
   position: relative;
   height: 170px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background:
     linear-gradient(90deg, transparent 49.8%, rgb(255 255 255 / 22%) 50%, transparent 50.2%),
@@ -22,7 +23,7 @@
       rgb(255 255 255 / 22%) 43px 44px,
       transparent 45px
     ),
-    linear-gradient(135deg, #39aef0, #1675bb);
+    linear-gradient(120deg, var(--color-navy) 30%, var(--color-navy-2) 100%);
 }
 
 .banner::before,
@@ -64,7 +65,7 @@
   overflow: hidden;
   border: 3px solid var(--feed-bg);
   border-radius: 50%;
-  background: #0f9f88;
+  background: color-mix(in srgb, var(--color-primary) 40%, var(--color-navy-2));
   color: #fff;
   font-size: 24px;
   font-weight: 800;
@@ -102,23 +103,23 @@
   min-height: 25px;
   padding: 3px 10px;
   border: 1px solid var(--feed-border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--feed-panel);
   color: var(--feed-text);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .level {
   border-color: transparent;
-  background: #123247;
-  color: var(--feed-accent);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .verified {
-  border-color: #0f766e;
-  background: #0f766e;
-  color: #fff;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  color: var(--color-success);
 }
 
 .actions {
@@ -131,7 +132,7 @@
 .actionLink {
   padding: 8px 13px;
   border: 1px solid var(--feed-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   color: var(--feed-text);
   font-size: 12px;
   text-decoration: none;
@@ -175,7 +176,7 @@
   min-height: 54px;
   padding: 12px;
   border: 1px solid var(--feed-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--feed-panel);
 }
 
@@ -226,7 +227,7 @@
 .mediaGrid video {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--feed-panel);
   object-fit: cover;
 }
@@ -269,7 +270,7 @@
   max-height: min(92dvh, 960px);
   overflow: hidden;
   border: 1px solid var(--feed-border);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--feed-bg);
   color: var(--feed-text);
   box-shadow: 0 24px 80px rgb(0 0 0 / 35%);

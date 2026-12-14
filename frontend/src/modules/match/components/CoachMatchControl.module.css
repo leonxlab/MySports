@@ -57,7 +57,7 @@
 
 .sportBadge {
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: #102e49;
   color: #61bdff;
   font-size: 9px;
@@ -231,7 +231,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: #202a35;
   color: #aab6c5;
   font-size: 10px;
