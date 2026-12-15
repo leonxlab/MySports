@@ -13,9 +13,7 @@ export function PublicPageShell({ children }: { children: ReactNode }) {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link className={styles.brand} href="/">
-          Peluit
-        </Link>
+        <span className={styles.brand}>Pusat informasi</span>
         <nav aria-label="Navigasi informasi" className={styles.navigation}>
           {links.map((link) => (
             <Link href={link.href} key={link.href}>

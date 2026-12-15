@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { EmptyState, Skeleton } from "./FeedComponents";
 import { FeedShell, RightPanel } from "./FeedShell";
 import componentStyles from "./FeedComponents.module.css";
 import styles from "./FeedPage.module.css";
 import { notificationsApi } from "@/modules/notifications/api";
-import type { NotificationItem, NotificationKind, NotificationPage } from "@/modules/notifications/types";
+import type {
+  NotificationItem,
+  NotificationKind,
+  NotificationPage,
+} from "@/modules/notifications/types";
 
 const icons = {
   reply: "↩",
@@ -118,9 +123,12 @@ export function NotificationsPage() {
           {error}
         </p>
       ) : null}
-      {loading ? <p role="status">Memuat notifikasi...</p> : null}
-      {!loading && page.items.length === 0 ? (
-        <p className={styles.inlineMessage}>Belum ada notifikasi.</p>
+      {loading ? <Skeleton rows={3} /> : null}
+      {!loading && !error && page.items.length === 0 ? (
+        <EmptyState
+          description="Kabar soal sesi, booking, dan balasan diskusi akan muncul di sini."
+          title="Belum ada notifikasi"
+        />
       ) : null}
       {unreadCount ? (
         <button className={styles.secondaryAction} onClick={() => void markAllRead()} type="button">

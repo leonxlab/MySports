@@ -257,7 +257,7 @@ function ReportForm({ targetType, targetId }: { targetType: "thread" | "post"; t
   if (!open) {
     return (
       <>
-        <button onClick={() => setOpen(true)} type="button">
+        <button className="btn-quiet" onClick={() => setOpen(true)} type="button">
           Laporkan
         </button>
         <ErrorMessage message={message} />
@@ -280,7 +280,12 @@ function ReportForm({ targetType, targetId }: { targetType: "thread" | "post"; t
       <button disabled={saving} type="submit">
         {saving ? "Mengirim..." : "Kirim laporan"}
       </button>{" "}
-      <button disabled={saving} onClick={() => setOpen(false)} type="button">
+      <button
+        className="btn-secondary"
+        disabled={saving}
+        onClick={() => setOpen(false)}
+        type="button"
+      >
         Batal
       </button>
       <ErrorMessage message={message} />

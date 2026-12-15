@@ -93,7 +93,7 @@ export function VenueSearch() {
 
   return (
     <FeedShell activeNav="venues" header={header} rightPanel={rightPanel}>
-      <div className={mapStyles.searchPicker}>
+      <section aria-label="Cari lapangan" className={mapStyles.searchCard}>
         <VenueMapPicker
           height={VENUE_MAP_HEIGHT}
           onChange={(position) => {
@@ -103,27 +103,27 @@ export function VenueSearch() {
           radiusKm={radiusKm}
           value={pos}
         />
-      </div>
-      <div className={styles.filters}>
-        <label className={styles.filterField}>
-          Radius pencarian
-          <select value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))}>
-            {[5, 10, 25, 50, 100].map((distance) => (
-              <option key={distance} value={distance}>
-                {distance} km
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          className={styles.primaryAction}
-          disabled={busy}
-          onClick={() => void search()}
-          type="button"
-        >
-          {busy ? "Mencari…" : "Cari lapangan"}
-        </button>
-      </div>
+        <div className={`${styles.filters} ${mapStyles.searchFilters}`}>
+          <label className={styles.filterField}>
+            Radius pencarian
+            <select value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))}>
+              {[5, 10, 25, 50, 100].map((distance) => (
+                <option key={distance} value={distance}>
+                  {distance} km
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className={styles.primaryAction}
+            disabled={busy}
+            onClick={() => void search()}
+            type="button"
+          >
+            {busy ? "Mencari…" : "Cari lapangan"}
+          </button>
+        </div>
+      </section>
       {error ? (
         <p className={styles.error} role="alert">
           {error}
