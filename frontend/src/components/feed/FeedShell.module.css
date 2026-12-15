@@ -494,6 +494,7 @@
 
 /* ---------- Responsif ---------- */
 
+/* Topbar ringkas: aksi jadi ikon agar menu utama tidak terpotong. */
 @media (max-width: 1080px) {
   .topbarInner {
     gap: 16px;
@@ -507,6 +508,27 @@
   .topNavLink.active::after {
     right: 9px;
     left: 9px;
+  }
+
+  .actionLabel,
+  .utilityMenuLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .vipLink,
+  .compose,
+  .utilityMenu summary {
+    width: 38px;
+    padding: 0;
+  }
+
+  .composePlus {
+    font-size: 20px;
   }
 }
 
@@ -522,63 +544,16 @@
   }
 }
 
-@media (max-width: 700px) {
+/* Layar sempit: menu utama pindah ke navigasi bawah. */
+@media (max-width: 820px) {
   .appContent {
-    padding-top: 56px;
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
-  }
-
-  .topbar {
-    height: 56px;
-  }
-
-  .topbarInner {
-    gap: 8px;
-    padding: 0 12px;
-  }
-
-  .brandMark {
-    height: 30px;
-  }
-
-  .brandWord {
-    font-size: 17px;
   }
 
   .topNavigation,
   .topbarActions .compose,
   .vipLink {
     display: none;
-  }
-
-  .utilityMenu summary {
-    width: 38px;
-    padding: 0;
-  }
-
-  .utilityMenuLabel {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-
-  .utilityMenuPanel {
-    position: fixed;
-    top: 60px;
-    right: 12px;
-  }
-
-  .shell {
-    display: block;
-    width: min(100% - 24px, 760px);
-  }
-
-  .stickyHeader {
-    top: 56px;
-    margin-bottom: 12px;
   }
 
   .mobileNavigation {
@@ -629,11 +604,50 @@
   .navLink.active::before {
     position: absolute;
     top: 0;
-    left: 28%;
     right: 28%;
+    left: 28%;
     height: 2px;
     border-radius: 0 0 2px 2px;
     background: var(--color-primary);
     content: "";
+  }
+}
+
+@media (max-width: 700px) {
+  .appContent {
+    padding-top: 56px;
+  }
+
+  .topbar {
+    height: 56px;
+  }
+
+  .topbarInner {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .brandMark {
+    height: 30px;
+  }
+
+  .brandWord {
+    font-size: 17px;
+  }
+
+  .utilityMenuPanel {
+    position: fixed;
+    top: 60px;
+    right: 12px;
+  }
+
+  .shell {
+    display: block;
+    width: min(100% - 24px, 760px);
+  }
+
+  .stickyHeader {
+    top: 56px;
+    margin-bottom: 12px;
   }
 }

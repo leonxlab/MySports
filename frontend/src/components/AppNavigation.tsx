@@ -121,6 +121,7 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                   aria-current={active === "vip" ? "page" : undefined}
                   className={styles.vipLink}
                   href="/vip"
+                  title="Langganan VIP"
                 >
                   <svg
                     aria-hidden="true"
@@ -135,14 +136,18 @@ export function AppNavigation({ children }: { children: React.ReactNode }) {
                   >
                     <path d="m3 8 4 3 5-6 5 6 4-3-2 11H5L3 8Z" />
                   </svg>
-                  VIP
+                  <span className={styles.actionLabel}>VIP</span>
                 </Link>
                 {!onAuthPage ? (
-                  <Link className={styles.compose} href={user ? "/coach/open-play/new" : "/login"}>
+                  <Link
+                    className={styles.compose}
+                    href={user ? "/coach/open-play/new" : "/login"}
+                    title="Buat sesi"
+                  >
                     <span aria-hidden="true" className={styles.composePlus}>
                       +
                     </span>
-                    Buat sesi
+                    <span className={styles.actionLabel}>Buat sesi</span>
                   </Link>
                 ) : null}
                 <details className={styles.utilityMenu} ref={menuRef}>
